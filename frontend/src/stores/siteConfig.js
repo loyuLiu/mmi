@@ -7,6 +7,7 @@ export const useSiteConfigStore = defineStore('siteConfig', {
     site_title: '',
     logo_url: '',
     favicon_url: '',
+    footer_copyright: '',
     loaded: false,
   }),
   getters: {
@@ -26,6 +27,7 @@ export const useSiteConfigStore = defineStore('siteConfig', {
         this.site_title = d.site_title
         this.logo_url = d.logo_url
         this.favicon_url = d.favicon_url
+        this.footer_copyright = d.footer_copyright || ''
         this.applyFavicon()
         this.loaded = true
       } catch (e) {

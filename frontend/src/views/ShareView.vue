@@ -3,11 +3,13 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { getShareChangelogs, getShareCustomerSupports, getShareMeta, getShareSection, getShareTree, searchShare, unlockShare } from '@/api/publicShare'
+import { useSiteConfigStore } from '@/stores/siteConfig'
 import SearchBox from '@/components/SearchBox.vue'
 import ManualReader from '@/components/ManualReader.vue'
 
 const route = useRoute()
 const token = computed(() => route.params.token)
+const site = useSiteConfigStore()
 
 const phase = ref('loading') // loading | password | content | error
 const meta = ref(null)
@@ -283,6 +285,11 @@ onMounted(boot)
         </div>
       </div>
     </el-drawer>
+
+    <!-- 頁脚版權 -->
+    <div v-if="site.footer_copyright" class="share-footer">
+      {{ site.footer_copyright }}
+    </div>
   </div>
 </template>
 
@@ -340,6 +347,21 @@ onMounted(boot)
 .cs-info { font-size: 14px; color: #4e5969; margin-top: 4px; }
 .cs-label { color: #86909c; }
 .cs-qrcode { margin-top: 12px; text-align: center; }
+
+/* 頁脚 */
+.share-footer {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  text-align: left;
+  padding: 10px 20px;
+  color: #86909c;
+  font-size: 12px;
+  background: rgba(255,255,255,.9);
+  backdrop-filter: blur(4px);
+  z-index: 10;
+}
 
 @media (max-width: 900px) {
   .mobile-bar { display: flex; }

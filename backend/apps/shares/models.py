@@ -37,6 +37,7 @@ class ShareLink(models.Model):
 
     # 密碼以 Django 哈希器儲存（django.contrib.auth.hashers）
     password_hash = models.CharField("訪問密碼雜湊", max_length=255, blank=True, default="")
+    password_plain = models.CharField("訪問密碼明文", max_length=100, blank=True, default="")
 
     max_views = models.PositiveIntegerField("最大訪問次數", null=True, blank=True)
     view_count = models.PositiveIntegerField("已訪問次數", default=0)
@@ -79,3 +80,4 @@ class ShareLink(models.Model):
     def set_password(self, raw_password: str):
         from django.contrib.auth.hashers import make_password
         self.password_hash = make_password(raw_password) if raw_password else ""
+        self.password_plain = raw_password if raw_password else ""

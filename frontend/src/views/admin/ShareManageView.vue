@@ -90,7 +90,7 @@ async function openEdit(row) {
     platform: row.platform,
     section: row.section || null,
     title: row.title || '',
-    password: '',           // 留空=不修改
+    password: row.password_plain || '',  // 預填現有密碼
     clearPassword: false,
     expires_at: row.expires_at ? new Date(row.expires_at) : null,
     max_views: row.max_views ?? null,
@@ -192,9 +192,10 @@ const totalViews = computed(() => list.value.reduce((s, r) => s + (r.view_count 
         </template>
       </el-table-column>
       <el-table-column prop="platform_title" label="文檔" min-width="120" />
-      <el-table-column label="保護" width="150">
+      <el-table-column label="保護" width="180">
         <template #default="{ row }">
           <el-tag v-if="row.has_password" size="small" type="warning">密碼</el-tag>
+          <span v-if="row.has_password && row.password_plain" class="pwd-display">{{ row.password_plain }}</span>
           <el-tag v-if="row.expires_at" size="small" type="warning" style="margin-left:4px">過期</el-tag>
           <el-tag v-if="row.max_views" size="small" type="warning" style="margin-left:4px">限次</el-tag>
           <span v-if="!row.has_password && !row.expires_at && !row.max_views" class="muted">公開</span>
@@ -298,6 +299,7 @@ const totalViews = computed(() => list.value.reduce((s, r) => s + (r.view_count 
 .bar h2 { margin:0; }
 .actions { display:flex; gap:8px; flex-wrap:wrap; }
 .muted { color:#86909c; font-size:12px; }
+.pwd-display { font-size:12px; color:#4e5969; margin-left:4px; font-family:monospace; }
 .row-logo { width:40px; height:40px; object-fit:contain; border-radius:6px; border:1px solid #f0f0f0; padding:2px; }
 .pwd { display:flex; align-items:center; gap:10px; width:100%; flex-wrap:wrap; }
 .pwd :deep(.el-input) { flex:1; min-width:200px; }

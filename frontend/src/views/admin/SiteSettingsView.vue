@@ -11,7 +11,7 @@ const siteStore = useSiteConfigStore()
 const loading = ref(false)
 const saving = ref(false)
 
-const form = reactive({ site_name: '', site_title: '', logo: '', favicon: '' })
+const form = reactive({ site_name: '', site_title: '', logo: '', favicon: '', footer_copyright: '' })
 // 預覺用（絕對 URL）
 const current = reactive({ logo_url: '', favicon_url: '' })
 
@@ -24,9 +24,9 @@ async function load() {
     const d = await getSiteConfig()
     form.site_name = d.site_name
     form.site_title = d.site_title
-    // GET 會回傳相對 path（logo/favicon），據此還原表單值，避免下一次儲存誤清空已設欄位
     form.logo = d.logo || ''
     form.favicon = d.favicon || ''
+    form.footer_copyright = d.footer_copyright || ''
     current.logo_url = d.logo_url
     current.favicon_url = d.favicon_url
   } finally {
@@ -88,10 +88,10 @@ async function save() {
       site_title: form.site_title,
       logo: form.logo,
       favicon: form.favicon,
+      footer_copyright: form.footer_copyright,
     })
-    // 儲存後清除「待提交」標記：以 GET 結果重建預覽
     await load()
-    await siteStore.refresh() // 強制重新拉取並立即套用 favicon/標題/logo
+    await siteStore.refresh()
     ElMessage.success('已儲存')
   } finally {
     saving.value = false
@@ -127,7 +127,7 @@ async function save() {
           </div>
           <div class="preview">
             <img v-if="current.logo_url" :src="current.logo_url" class="pv-logo" />
-            <span v-else class="muted">（未設定，將顯示預設「eRS」徽章）</span>
+            <span v-else class="muted">（未設定，將顯示預設「Loyu」徽章）</span>
           </div>
           <div v-if="form.logo" class="src">已選擇：{{ form.logo }}</div>
         </div>
@@ -153,6 +153,10 @@ async function save() {
           <div v-if="form.favicon" class="src">已選擇：{{ form.favicon }}</div>
           <div class="tip">建議正方形 PNG/ICO/SVG（如 64×64）</div>
         </div>
+      </el-form-item>
+
+      <el-form-item label="頁脚版權">
+        <el-input v-model="form.footer_copyright" placeholder="例如：© 2025 Loyu. All rights reserved." />
       </el-form-item>
 
       <el-form-item>

@@ -14,6 +14,9 @@ class SiteSetting(models.Model):
     # logo / favicon：引用「媒體庫」檔案的 URL（相對路徑，如 /media/uploads/...）
     logo = models.CharField("Logo URL", max_length=500, blank=True, default="")
     favicon = models.CharField("Favicon URL", max_length=500, blank=True, default="")
+    footer_copyright = models.CharField(
+        "頁脚版權", max_length=500, blank=True, default="© 2025 Loyu. All rights reserved."
+    )
     updated_at = models.DateTimeField("更新時間", auto_now=True)
 
     class Meta:

@@ -19,10 +19,12 @@ class SiteSettingSerializer(serializers.ModelSerializer):
             "site_name", "site_title",
             "logo", "favicon",
             "logo_url", "favicon_url",
+            "footer_copyright",
         )
         extra_kwargs = {
             "logo": {"required": False, "allow_blank": True},
             "favicon": {"required": False, "allow_blank": True},
+            "footer_copyright": {"required": False, "allow_blank": True},
         }
 
     def _abs(self, value):

@@ -40,7 +40,7 @@ async function onSubmit() {
     <el-card class="login-card" shadow="always">
       <div class="login-header">
         <img v-if="site.hasLogo" :src="site.logo_url" class="login-logo" alt="logo" />
-        <span v-else class="logo">eRS</span>
+        <span v-else class="logo">Loyu</span>
         <h1>{{ site.site_name || '平臺文檔' }}</h1>
         <p class="subtitle">各平臺操作説明 · 授權訪問</p>
       </div>

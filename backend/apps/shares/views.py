@@ -219,7 +219,7 @@ class ShareChangelogView(APIView):
         from apps.manuals.models import Changelog
         from apps.manuals.serializers import ChangelogSerializer
         changelogs = Changelog.objects.filter(platform=link.platform).select_related("created_by")
-        return Response(ChangelogSerializer(changelogs, many=True).data)
+        return Response(ChangelogSerializer(changelogs, many=True, context={"request": request}).data)
 
 
 class ShareCustomerSupportView(APIView):
@@ -235,4 +235,4 @@ class ShareCustomerSupportView(APIView):
         from apps.manuals.models import CustomerSupport
         from apps.manuals.serializers import CustomerSupportSerializer
         supports = CustomerSupport.objects.filter(platform=link.platform).select_related("created_by")
-        return Response(CustomerSupportSerializer(supports, many=True).data)
+        return Response(CustomerSupportSerializer(supports, many=True, context={"request": request}).data)

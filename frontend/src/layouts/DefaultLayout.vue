@@ -18,7 +18,7 @@ function onLogout() {
     <el-header class="header">
       <div class="brand" @click="router.push({ name: 'home' })">
         <img v-if="site.hasLogo" :src="site.logo_url" class="logo-img" alt="logo" />
-        <span v-else class="logo">eRS</span>
+        <span v-else class="logo">Loyu</span>
         <span class="title">{{ site.site_name || '平臺文檔' }}</span>
       </div>
 
@@ -48,6 +48,10 @@ function onLogout() {
     <el-main class="main">
       <router-view />
     </el-main>
+
+    <footer v-if="site.footer_copyright" class="footer">
+      {{ site.footer_copyright }}
+    </footer>
   </el-container>
 </template>
 
@@ -110,5 +114,13 @@ function onLogout() {
 }
 .main {
   padding: 24px;
+}
+.footer {
+  text-align: center;
+  padding: 16px 24px;
+  color: #86909c;
+  font-size: 13px;
+  border-top: 1px solid #e5e6eb;
+  background: #fff;
 }
 </style>
