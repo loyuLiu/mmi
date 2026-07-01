@@ -1,0 +1,13 @@
+# 避免將開發產物送入 docker 構建上下文
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+.git
+.env
+.env.*
+!.env.example
+!.env.prod.example
+**/*.log
+docker/data

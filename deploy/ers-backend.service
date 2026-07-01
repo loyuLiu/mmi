@@ -1,0 +1,30 @@
+# ===================================================================
+# systemd 服務範例（裸機部署，非 Docker 時使用）
+#
+# 安裝：
+#   sudo cp deploy/ers-backend.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now ers-backend
+#
+# 前提：PostgreSQL、MinIO 已在裸機執行；Python venv 在 /opt/eRSManual/.venv
+# ===================================================================
+[Unit]
+Description=eRSManual Django Backend (Gunicorn)
+After=network.target postgresql.service
+
+[Service]
+Type=notify
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/eRSManual/backend
+EnvironmentFile=/opt/eRSManual/.env.prod
+ExecStart=/opt/eRSManual/.venv/bin/gunicorn \
+    config.wsgi:application \
+    --bind 127.0.0.1:8000 \
+    --workers 3 \
+    --access-logfile - --error-logfile -
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

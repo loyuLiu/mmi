@@ -1,0 +1,81 @@
+services:
+  # =================================================================
+  # PostgreSQL 16 + pg_trgm
+  # -----------------------------------------------------------------
+  # pg_trgm 為 PG 原生 contrib 擴展（init.sql 自動啟用），支持中文
+  # 關鍵字子串搜索 + 相似度排序。docker/db/Dockerfile 為早期 pg_jieba
+  # 嘗試的遺留（已改用 pg_trgm），保留供日後切換 FTS 分詞參考。
+  # =================================================================
+  db:
+    image: postgres:16
+    # build:
+    #   context: ./docker/db
+    # volumes:
+    #   - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    container_name: ers-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ersmanual}
+      POSTGRES_USER: ${POSTGRES_USER:-ers}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ers_secret_change_me}
+      TZ: Asia/Shanghai
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "15432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ers} -d ${POSTGRES_DB:-ersmanual}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # =================================================================
+  # Django 后端
+  # -----------------------------------------------------------------
+  # 媒體直接存本地（/app/media，經綁定掛載對應 host ./backend/media），
+  # 開發時由 Django runserver 提供 /media/。不再使用 MinIO。
+  # =================================================================
+  backend:
+    build:
+      context: ./backend
+    container_name: ers-backend
+    env_file:
+      - .env
+    volumes:
+      - ./backend:/app
+      - backend_pycache:/usr/local/lib/python3.12/site-packages
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py ensure_superuser &&
+             python manage.py runserver 0.0.0.0:8000"
+    restart: unless-stopped
+
+  # =================================================================
+  # Vue 前端（Vite 开发服务器，热重载）
+  # =================================================================
+  frontend:
+    build:
+      context: ./frontend
+    container_name: ers-frontend
+    environment:
+      VITE_API_BASE: ${VITE_API_BASE:-http://localhost:8000/api}
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    restart: unless-stopped
+
+volumes:
+  db_data:
+  backend_pycache:
+  frontend_node_modules:

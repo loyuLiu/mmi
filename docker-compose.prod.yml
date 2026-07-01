@@ -1,0 +1,59 @@
+# ===================================================================
+# 生產環境編排（Gunicorn + Nginx + 構建後前端）
+# 啟動：docker compose -f docker-compose.prod.yml up -d --build
+# 環境：cp .env.prod.example .env.prod 並修改金鑰/網域
+# ===================================================================
+services:
+  db:
+    image: postgres:16
+    container_name: ers-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ersmanual}
+      POSTGRES_USER: ${POSTGRES_USER:-ers}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ers_secret_change_me}
+      TZ: Asia/Shanghai
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ers} -d ${POSTGRES_DB:-ersmanual}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: ers-backend
+    restart: unless-stopped
+    env_file: .env.prod
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # 媒體本地儲存：與 web 共享同一卷（backend 寫、nginx 讀）
+      - media_data:/app/media
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             python manage.py ensure_superuser &&
+             gunicorn config.wsgi:application -b 0.0.0.0:8000 --workers 3 --access-logfile -"
+    expose:
+      - "8000"
+
+  web:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    container_name: ers-web
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-80}:80"
+    volumes:
+      - media_data:/usr/share/nginx/media:ro
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
+  media_data:
