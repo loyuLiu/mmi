@@ -20,6 +20,12 @@ const routes = [
         meta: { title: '我的文檔' },
       },
       {
+        path: 'profile',
+        name: 'profile',
+        component: () => import('@/views/ProfileView.vue'),
+        meta: { title: '個人資料' },
+      },
+      {
         path: 'manual/:slug',
         name: 'reader',
         component: () => import('@/views/ReaderView.vue'),
@@ -38,10 +44,10 @@ const routes = [
         meta: { title: '編輯文檔', requireEditor: true },
       },
       {
-        path: 'admin/shares',
-        name: 'admin-shares',
+        path: 'admin/publish',
+        name: 'admin-publish',
         component: () => import('@/views/admin/ShareManageView.vue'),
-        meta: { title: '分享管理', requireEditor: true },
+        meta: { title: '發佈管理', requireEditor: true },
       },
       {
         path: 'admin/media',
@@ -65,7 +71,7 @@ const routes = [
   },
   {
     // 公共分享鏈接（免登錄）
-    path: '/share/:token',
+    path: '/help/:token',
     name: 'share',
     component: () => import('@/views/ShareView.vue'),
     meta: { public: true, title: '分享的文檔' },

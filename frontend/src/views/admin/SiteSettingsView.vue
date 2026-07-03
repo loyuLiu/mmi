@@ -22,17 +22,19 @@ async function load() {
   loading.value = true
   try {
     const d = await getSiteConfig()
-    form.site_name = d.site_name
-    form.site_title = d.site_title
+    form.site_name = d.site_name || ''
+    form.site_title = d.site_title || ''
     form.logo = d.logo || ''
     form.favicon = d.favicon || ''
     form.footer_copyright = d.footer_copyright || ''
-    current.logo_url = d.logo_url
-    current.favicon_url = d.favicon_url
+    current.logo_url = d.logo_url || ''
+    current.favicon_url = d.favicon_url || ''
   } finally {
     loading.value = false
   }
 }
+
+onMounted(load)
 
 function openPicker(target) {
   picker.target = target
@@ -156,7 +158,10 @@ async function save() {
       </el-form-item>
 
       <el-form-item label="頁脚版權">
-        <el-input v-model="form.footer_copyright" placeholder="例如：© 2025 Loyu. All rights reserved." />
+        <div class="copyright-field">
+          <span class="copyright-prefix">© {{ new Date().getFullYear() }} </span>
+          <el-input v-model="form.footer_copyright" placeholder="例如：Loyu. All rights reserved." class="copyright-input" />
+        </div>
       </el-form-item>
 
       <el-form-item>
@@ -169,8 +174,12 @@ async function save() {
 </template>
 
 <style scoped>
+.ss {
+  max-width: 640px;
+  margin: 0 auto;
+}
 .hint { color: #86909c; margin-top: -8px; }
-.form { max-width: 640px; margin-top: 16px; }
+.form { margin-top: 16px; }
 .field { width: 100%; }
 .ops { display: flex; gap: 8px; flex-wrap: wrap; }
 .preview { margin-top: 10px; }
@@ -179,4 +188,7 @@ async function save() {
 .muted { color: #c0c4cc; font-size: 13px; }
 .src { font-size: 12px; color: #165dff; margin-top: 6px; word-break: break-all; }
 .tip { font-size: 12px; color: #86929c; margin-top: 6px; }
+.copyright-field { display: flex; align-items: center; width: 100%; }
+.copyright-prefix { white-space: nowrap; margin-right: 8px; font-size: 14px; color: #606266; }
+.copyright-input { flex: 1; }
 </style>

@@ -9,17 +9,35 @@ class UserSerializer(serializers.ModelSerializer):
 
     is_super_admin = serializers.BooleanField(read_only=True)
     is_editor = serializers.BooleanField(read_only=True)
-    role_display = serializers.CharField(source="get_role_display", read_only=True)
+    role_display = serializers.SerializerMethodField()
+    avatar_url = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = (
             "id", "username", "email", "role", "role_display",
-            "phone", "avatar", "remark",
+            "phone", "avatar", "avatar_url", "remark",
             "is_active", "is_staff", "is_super_admin", "is_editor",
             "date_joined",
         )
         read_only_fields = ("id", "is_staff", "date_joined")
+
+    def get_role_display(self, obj):
+        if obj.is_superuser:
+            return "超級管理員"
+        return obj.get_role_display()
+
+    def get_avatar_url(self, obj):
+        if not obj.avatar:
+            return ""
+        request = self.context.get("request")
+        try:
+            url = obj.avatar.url
+            if request:
+                return request.build_absolute_uri(url)
+            return url
+        except Exception:
+            return ""
 
 
 class UserCreateSerializer(serializers.ModelSerializer):
@@ -81,3 +99,39 @@ class AdminResetPasswordSerializer(serializers.Serializer):
     def validate_new_password(self, value):
         validate_password(value)
         return value
+
+
+class ProfileUpdateSerializer(serializers.ModelSerializer):
+    """用戶自行更新個人資料。"""
+
+    avatar = serializers.CharField(required=False, allow_blank=True)
+
+    class Meta:
+        model = User
+        fields = ("email", "phone", "avatar", "remark")
+        extra_kwargs = {
+            "email": {"required": False},
+            "phone": {"required": False, "allow_blank": True},
+            "remark": {"required": False, "allow_blank": True},
+        }
+
+    def update(self, instance, validated_data):
+        avatar_path = validated_data.pop("avatar", None)
+        update_fields = {}
+
+        if avatar_path is not None:
+            if avatar_path:
+                if avatar_path.startswith('/media/'):
+                    avatar_path = avatar_path[7:]
+                elif avatar_path.startswith('media/'):
+                    avatar_path = avatar_path[6:]
+            update_fields["avatar"] = avatar_path or ""
+
+        for attr, value in validated_data.items():
+            update_fields[attr] = value
+
+        if update_fields:
+            User.objects.filter(pk=instance.pk).update(**update_fields)
+            instance.refresh_from_db()
+
+        return instance

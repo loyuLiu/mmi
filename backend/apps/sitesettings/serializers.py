@@ -22,6 +22,8 @@ class SiteSettingSerializer(serializers.ModelSerializer):
             "footer_copyright",
         )
         extra_kwargs = {
+            "site_name": {"required": False, "allow_blank": True},
+            "site_title": {"required": False, "allow_blank": True},
             "logo": {"required": False, "allow_blank": True},
             "favicon": {"required": False, "allow_blank": True},
             "footer_copyright": {"required": False, "allow_blank": True},

@@ -1,19 +1,62 @@
 from django.shortcuts import get_object_or_404
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import User
 from .permissions import IsSuperAdmin
 from .serializers import (
     AdminResetPasswordSerializer,
     PasswordChangeSerializer,
+    ProfileUpdateSerializer,
     UserCreateSerializer,
     UserSerializer,
     UserUpdateSerializer,
 )
+
+
+class LoginView(APIView):
+    """支持用戶名或郵箱登入。"""
+
+    permission_classes = []
+
+    def post(self, request):
+        username = request.data.get("username", "").strip()
+        password = request.data.get("password", "")
+
+        if not username or not password:
+            return Response(
+                {"detail": "請輸入帳號和密碼。"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # 嘗試用用戶名查找
+        user = User.objects.filter(username=username).first()
+
+        # 如果找不到，嘗試用郵箱查找
+        if not user and "@" in username:
+            user = User.objects.filter(email=username).first()
+
+        if not user or not user.check_password(password):
+            return Response(
+                {"detail": "帳號或密碼錯誤。"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+
+        if not user.is_active:
+            return Response(
+                {"detail": "此帳號已被停用。"},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            "access": str(refresh.access_token),
+            "refresh": str(refresh),
+        })
 
 
 class MeView(APIView):
@@ -22,7 +65,16 @@ class MeView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response(UserSerializer(request.user).data)
+        return Response(UserSerializer(request.user, context={"request": request}).data)
+
+    def patch(self, request):
+        """更新當前用戶的個人資料。"""
+        serializer = ProfileUpdateSerializer(
+            request.user, data=request.data, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(UserSerializer(request.user, context={"request": request}).data)
 
 
 class UserViewSet(viewsets.ModelViewSet):

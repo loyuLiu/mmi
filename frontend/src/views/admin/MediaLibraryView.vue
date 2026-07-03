@@ -333,7 +333,7 @@ onMounted(async () => {
           class="folder-card"
           @click="enterFolder(folder.id)"
         >
-          <el-icon :size="32" color="#f5a623"><Folder /></el-icon>
+          <el-icon :size="24" color="#f5a623"><Folder /></el-icon>
           <div class="folder-name" :title="folder.name">{{ folder.name }}</div>
           <div class="folder-count">{{ folder.file_count }} 個檔案</div>
           <div class="folder-ops" @click.stop>
@@ -360,8 +360,8 @@ onMounted(async () => {
               <span v-if="isSelected(m.id)">✓</span>
             </div>
             <img v-if="m.type === 'image'" :src="m.url" :alt="m.original_name" />
-            <div v-else-if="m.type === 'video'" class="iconbox"><el-icon :size="40"><VideoPlay /></el-icon></div>
-            <div v-else class="iconbox"><el-icon :size="40"><Document /></el-icon></div>
+            <div v-else-if="m.type === 'video'" class="iconbox"><el-icon :size="28"><VideoPlay /></el-icon></div>
+            <div v-else class="iconbox"><el-icon :size="28"><Document /></el-icon></div>
           </div>
           <div class="meta">
             <div class="name" :title="m.original_name">{{ m.original_name }}</div>
@@ -461,43 +461,43 @@ onMounted(async () => {
 
 /* 文件夾 */
 .folder-grid {
-  display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:12px; margin-bottom:16px;
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); gap:10px; margin-bottom:16px;
 }
 .folder-card {
-  display:flex; flex-direction:column; align-items:center; padding:16px 12px;
-  background:#fff; border-radius:10px; cursor:pointer; border:1px solid #e5e6eb;
+  display:flex; flex-direction:column; align-items:center; padding:12px 8px;
+  background:#fff; border-radius:8px; cursor:pointer; border:1px solid #e5e6eb;
   transition: all 0.15s; position:relative;
 }
 .folder-card:hover { border-color:#f5a623; box-shadow:0 2px 8px rgba(245,166,35,0.15); }
-.folder-name { font-size:13px; font-weight:600; margin-top:8px; text-align:center;
+.folder-name { font-size:12px; font-weight:600; margin-top:6px; text-align:center;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
-.folder-count { font-size:12px; color:#86909c; margin-top:4px; }
-.folder-ops { display:flex; gap:8px; margin-top:8px; }
+.folder-count { font-size:11px; color:#86909c; margin-top:2px; }
+.folder-ops { display:flex; gap:6px; margin-top:6px; }
 
 /* 檔案 */
 .grid {
-  display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:14px;
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:10px;
 }
-.card { cursor:pointer; border-radius:10px; transition: box-shadow 0.2s; }
+.card { cursor:pointer; border-radius:8px; transition: box-shadow 0.2s; }
 .card.selected { box-shadow: 0 0 0 2px #4080ff; }
-.card :deep(.el-card__body) { padding:10px; }
+.card :deep(.el-card__body) { padding:8px; }
 .thumb {
-  height:130px; background:#f5f6f7; border-radius:6px; display:flex; align-items:center;
+  height:100px; background:#f5f6f7; border-radius:6px; display:flex; align-items:center;
   justify-content:center; overflow:hidden; position:relative;
 }
 .thumb img { max-width:100%; max-height:100%; object-fit:contain; }
 .iconbox { color:#86909c; }
 .check-mark {
-  position:absolute; top:6px; left:6px; width:22px; height:22px; border-radius:50%;
+  position:absolute; top:4px; left:4px; width:18px; height:18px; border-radius:50%;
   border:2px solid #c0c4cc; background:#fff; display:flex; align-items:center; justify-content:center;
-  z-index:1; transition: all 0.15s; font-size:12px;
+  z-index:1; transition: all 0.15s; font-size:10px;
 }
 .check-mark.checked { background:#4080ff; border-color:#4080ff; color:#fff; }
-.meta { margin-top:8px; }
-.name { font-size:13px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.sub { display:flex; align-items:center; gap:6px; margin-top:4px; }
-.size { color:#86909c; font-size:12px; }
-.ops { margin-top:6px; display:flex; justify-content:space-between; }
+.meta { margin-top:6px; }
+.name { font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sub { display:flex; align-items:center; gap:4px; margin-top:3px; }
+.size { color:#86909c; font-size:11px; }
+.ops { margin-top:4px; display:flex; justify-content:space-between; }
 .preview { text-align:center; min-height:200px; display:flex; align-items:center; justify-content:center; }
 .preview img { max-width:100%; max-height:65vh; }
 .fileinfo { color:#86909c; }

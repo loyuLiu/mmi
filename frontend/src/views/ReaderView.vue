@@ -1,11 +1,14 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { getPlatform, getPlatformTree, getSection, listChangelogs, listCustomerSupports, searchPlatform } from '@/api/manuals'
 import SearchBox from '@/components/SearchBox.vue'
 import ManualReader from '@/components/ManualReader.vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 
 const route = useRoute()
+const { locale } = useI18n()
 const platformKey = computed(() => route.params.slug)
 
 const platform = ref(null)
@@ -15,6 +18,7 @@ const activeSection = ref(null)
 const loadingTree = ref(false)
 const loadingContent = ref(false)
 const tocOpen = ref(false)
+const currentLang = ref(locale.value)
 
 // 更新日志
 const changelogDrawer = ref(false)
@@ -26,15 +30,68 @@ const customerSupportDrawer = ref(false)
 const customerSupports = ref([])
 const loadingCustomerSupports = ref(false)
 
+// 當前語言的翻譯內容
+const translatedPlatformTitle = computed(() => {
+  if (!platform.value) return ''
+  const trans = platform.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.title || platform.value.title
+})
+
+const translatedPlatformDescription = computed(() => {
+  if (!platform.value) return ''
+  const trans = platform.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.description || platform.value.description
+})
+
+const translatedTitle = computed(() => {
+  if (!activeSection.value) return ''
+  const trans = activeSection.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.title || activeSection.value.title
+})
+
+const translatedContentHtml = computed(() => {
+  if (!activeSection.value) return ''
+  const trans = activeSection.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.content_html || activeSection.value.content_html
+})
+
+const translatedContentMarkdown = computed(() => {
+  if (!activeSection.value) return ''
+  const trans = activeSection.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.content_markdown || activeSection.value.content_markdown
+})
+
+function getTranslatedChangelogTitle(cl) {
+  const trans = cl.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.title || cl.title
+}
+
+function getTranslatedChangelogContent(cl) {
+  const trans = cl.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.content || cl.content
+}
+
+function getTranslatedCustomerSupportName(cs) {
+  const trans = cs.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.contact_name || cs.contact_name
+}
+
+const isOriginalLang = computed(() => {
+  return currentLang.value === (platform.value?.default_language || 'zh-hant')
+})
+
 async function loadPlatform() {
   platform.value = await getPlatform(platformKey.value)
+  currentLang.value = platform.value.default_language || 'zh-hant'
   await loadTree(true)
 }
 
-async function loadTree(selectFirst = false) {
+async function loadTree(selectFirst = false, lang = null) {
   loadingTree.value = true
   try {
-    tree.value = await getPlatformTree(platformKey.value)
+    const params = {}
+    if (lang) params.lang = lang
+    tree.value = await getPlatformTree(platformKey.value, params)
     if (selectFirst) {
       const first = findFirstWithContent(tree.value)
       if (first) await selectNode(first.id)
@@ -65,14 +122,16 @@ async function selectNode(id) {
 }
 
 function doSearch(q) {
-  return searchPlatform(platformKey.value, q)
+  const lang = isOriginalLang.value ? null : currentLang.value
+  return searchPlatform(platformKey.value, q, lang)
 }
 
 async function openChangelog() {
   changelogDrawer.value = true
   loadingChangelogs.value = true
   try {
-    const data = await listChangelogs({ platform: platform.value.id })
+    const lang = isOriginalLang.value ? null : currentLang.value
+    const data = await listChangelogs({ platform: platform.value.id, lang })
     changelogs.value = Array.isArray(data) ? data : data.results || []
   } finally {
     loadingChangelogs.value = false
@@ -83,7 +142,8 @@ async function openCustomerSupport() {
   customerSupportDrawer.value = true
   loadingCustomerSupports.value = true
   try {
-    const data = await listCustomerSupports({ platform: platform.value.id })
+    const lang = isOriginalLang.value ? null : currentLang.value
+    const data = await listCustomerSupports({ platform: platform.value.id, lang })
     customerSupports.value = Array.isArray(data) ? data : data.results || []
   } finally {
     loadingCustomerSupports.value = false
@@ -91,6 +151,11 @@ async function openCustomerSupport() {
 }
 
 watch(() => route.params.slug, (v) => { if (v) loadPlatform() })
+watch(currentLang, (newLang) => {
+  if (platform.value) {
+    loadTree(false, isOriginalLang.value ? null : newLang)
+  }
+})
 onMounted(loadPlatform)
 </script>
 
@@ -99,15 +164,15 @@ onMounted(loadPlatform)
     <!-- 行動端頂部 -->
     <div class="mobile-bar">
       <el-button size="small" @click="tocOpen = true">☰ 目錄</el-button>
-      <span class="mb-title">{{ platform?.title }}</span>
+      <span class="mb-title">{{ translatedPlatformTitle }}</span>
     </div>
 
     <div class="body">
       <!-- 左：章節樹 -->
       <aside class="toc" :class="{ open: tocOpen }">
         <div class="toc-head">
-          <img v-if="platform?.logo_url" :src="platform.logo_url" class="toc-logo" :alt="platform.title" />
-          <span class="toc-title">{{ platform?.title || '載入中…' }}</span>
+          <img v-if="platform?.logo_url" :src="platform.logo_url" class="toc-logo" :alt="translatedPlatformTitle" />
+          <span class="toc-title">{{ translatedPlatformTitle || '載入中…' }}</span>
           <el-button class="toc-close" link @click="tocOpen = false">✕</el-button>
         </div>
         <div class="toc-search">
@@ -135,7 +200,11 @@ onMounted(loadPlatform)
       <!-- 中：正文 -->
       <main class="main">
         <div class="main-head">
-          <span />
+          <LanguageSwitcher
+            :platform-languages="platform?.languages || []"
+            v-model="currentLang"
+            size="small"
+          />
           <div class="head-actions">
             <el-button
               v-if="platform?.customer_support_count"
@@ -144,7 +213,7 @@ onMounted(loadPlatform)
               plain
               @click="openCustomerSupport"
             >
-              🎧 客服支援（{{ platform.customer_support_count }}）
+              🎧 {{ $t('share.customerSupport') }}（{{ platform.customer_support_count }}）
             </el-button>
             <el-button
               v-if="platform?.changelog_count"
@@ -153,16 +222,16 @@ onMounted(loadPlatform)
               plain
               @click="openChangelog"
             >
-              📋 更新日志（{{ platform.changelog_count }}）
+              📋 {{ $t('share.changelog') }}（{{ platform.changelog_count }}）
             </el-button>
           </div>
         </div>
         <div v-loading="loadingContent" class="main-scroll">
           <ManualReader
             v-if="activeSection"
-            :title="activeSection.title"
-            :content-html="activeSection.content_html"
-            :content-markdown="activeSection.content_markdown"
+            :title="translatedTitle"
+            :content-html="translatedContentHtml"
+            :content-markdown="translatedContentMarkdown"
           />
           <el-empty v-else description="請從左側選擇章節" />
         </div>
@@ -172,13 +241,13 @@ onMounted(loadPlatform)
     <!-- 更新日志抽屜 -->
     <el-drawer
       v-model="changelogDrawer"
-      title="更新日志"
+      :title="`${$t('share.changelog')} — ${translatedPlatformTitle}`"
       :size="480"
       direction="rtl"
     >
       <div v-loading="loadingChangelogs">
         <div v-if="!changelogs.length && !loadingChangelogs" class="cl-empty">
-          暫無更新日志
+          {{ $t('changelog.empty') }}
         </div>
         <el-timeline v-else>
           <el-timeline-item
@@ -188,11 +257,11 @@ onMounted(loadPlatform)
             placement="top"
           >
             <el-card shadow="never">
-              <div class="cl-title">{{ cl.title }}</div>
+              <div class="cl-title">{{ getTranslatedChangelogTitle(cl) }}</div>
               <div class="cl-meta">
                 <span v-if="cl.created_by">{{ cl.created_by }}</span>
               </div>
-              <div v-if="cl.content" class="cl-content">{{ cl.content }}</div>
+              <div v-if="getTranslatedChangelogContent(cl)" class="cl-content">{{ getTranslatedChangelogContent(cl) }}</div>
             </el-card>
           </el-timeline-item>
         </el-timeline>
@@ -202,27 +271,27 @@ onMounted(loadPlatform)
     <!-- 客服支援抽屜 -->
     <el-drawer
       v-model="customerSupportDrawer"
-      title="客服支援"
+      :title="`${$t('share.customerSupport')} — ${translatedPlatformTitle}`"
       :size="480"
       direction="rtl"
     >
       <div v-loading="loadingCustomerSupports">
         <div v-if="!customerSupports.length && !loadingCustomerSupports" class="cs-empty">
-          暫無客服聯絡人
+          {{ $t('customerSupport.empty') }}
         </div>
         <div v-else class="cs-list">
           <el-card v-for="cs in customerSupports" :key="cs.id" shadow="never" class="cs-card">
-            <div class="cs-name">{{ cs.contact_name }}</div>
+            <div class="cs-name">{{ getTranslatedCustomerSupportName(cs) }}</div>
             <div v-if="cs.phone" class="cs-info">
-              <span class="cs-label">電話：</span>
+              <span class="cs-label">{{ $t('customerSupport.phone') }}：</span>
               <span>{{ cs.phone }}</span>
             </div>
             <div v-if="cs.email" class="cs-info">
-              <span class="cs-label">電郵：</span>
+              <span class="cs-label">{{ $t('customerSupport.email') }}：</span>
               <span>{{ cs.email }}</span>
             </div>
             <div v-if="cs.wechat_id" class="cs-info">
-              <span class="cs-label">微信號：</span>
+              <span class="cs-label">{{ $t('customerSupport.wechatId') }}：</span>
               <span>{{ cs.wechat_id }}</span>
             </div>
             <div v-if="cs.wechat_qrcode_url" class="cs-qrcode">

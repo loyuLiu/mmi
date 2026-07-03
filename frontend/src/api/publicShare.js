@@ -11,30 +11,40 @@ export const getShareMeta = (token) => shareHttp.get(`/share/${token}/`).then((r
 export const unlockShare = (token, password) =>
   shareHttp.post(`/share/${token}/unlock/`, { password }).then((r) => r.data)
 
-export const getShareTree = (token, password) =>
-  shareHttp
-    .get(`/share/${token}/tree/`, password ? { headers: { 'X-Share-Password': password } } : {})
+export const getShareTree = (token, password, lang) => {
+  const headers = password ? { 'X-Share-Password': password } : {}
+  const params = lang ? { lang } : {}
+  return shareHttp
+    .get(`/share/${token}/tree/`, { headers, params })
     .then((r) => r.data)
+}
 
 export const getShareSection = (token, sectionId, password) =>
   shareHttp
     .get(`/share/${token}/sections/${sectionId}/`, password ? { headers: { 'X-Share-Password': password } } : {})
     .then((r) => r.data)
 
-export const searchShare = (token, q, password) =>
-  shareHttp
-    .get(`/share/${token}/search/`, {
-      params: { q },
-      headers: password ? { 'X-Share-Password': password } : {},
-    })
+export const searchShare = (token, q, password, lang) => {
+  const headers = password ? { 'X-Share-Password': password } : {}
+  const params = { q }
+  if (lang) params.lang = lang
+  return shareHttp
+    .get(`/share/${token}/search/`, { headers, params })
     .then((r) => r.data)
+}
 
-export const getShareChangelogs = (token, password) =>
-  shareHttp
-    .get(`/share/${token}/changelogs/`, password ? { headers: { 'X-Share-Password': password } } : {})
+export const getShareChangelogs = (token, password, lang) => {
+  const headers = password ? { 'X-Share-Password': password } : {}
+  const params = lang ? { lang } : {}
+  return shareHttp
+    .get(`/share/${token}/changelogs/`, { headers, params })
     .then((r) => r.data)
+}
 
-export const getShareCustomerSupports = (token, password) =>
-  shareHttp
-    .get(`/share/${token}/customer-supports/`, password ? { headers: { 'X-Share-Password': password } } : {})
+export const getShareCustomerSupports = (token, password, lang) => {
+  const headers = password ? { 'X-Share-Password': password } : {}
+  const params = lang ? { lang } : {}
+  return shareHttp
+    .get(`/share/${token}/customer-supports/`, { headers, params })
     .then((r) => r.data)
+}

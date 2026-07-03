@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { createChangelog, deleteChangelog, listChangelogs, updateChangelog } from '@/api/manuals'
+import ChangelogTranslationDialog from './ChangelogTranslationDialog.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -17,6 +18,7 @@ const visible = computed({
 const loading = ref(false)
 const list = ref([])
 const dialog = reactive({ visible: false, isEdit: false, id: null, submitting: false, form: { title: '', content: '' } })
+const translationDialog = reactive({ visible: false, changelog: null })
 
 async function load() {
   if (!props.platform?.id) return
@@ -43,6 +45,11 @@ function openEdit(row) {
   dialog.id = row.id
   dialog.form = { title: row.title, content: row.content }
   dialog.visible = true
+}
+
+function openTranslation(row) {
+  translationDialog.changelog = row
+  translationDialog.visible = true
 }
 
 async function submit() {
@@ -86,9 +93,10 @@ async function remove(row) {
       <el-table-column label="建立時間" width="150">
         <template #default="{ row }">{{ row.created_at?.slice(0, 16).replace('T', ' ') }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="140" fixed="right">
+      <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openEdit(row)">編輯</el-button>
+          <el-button link type="primary" @click="openTranslation(row)">翻譯</el-button>
           <el-button link type="danger" @click="remove(row)">刪除</el-button>
         </template>
       </el-table-column>
@@ -109,6 +117,13 @@ async function remove(row) {
         <el-button type="primary" :loading="dialog.submitting" @click="submit">確定</el-button>
       </template>
     </el-dialog>
+
+    <!-- 翻譯 -->
+    <ChangelogTranslationDialog
+      v-model="translationDialog.visible"
+      :changelog="translationDialog.changelog"
+      :platform-languages="platform?.languages || []"
+    />
   </el-dialog>
 </template>
 

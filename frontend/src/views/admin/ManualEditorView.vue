@@ -1,11 +1,31 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, nextTick } from 'vue'
+import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import Vditor from 'vditor'
-import 'vditor/dist/index.css'
+import Editor from '@tinymce/tinymce-vue'
+import 'tinymce/tinymce'
+import 'tinymce/icons/default'
+import 'tinymce/themes/silver'
+import 'tinymce/models/dom'
+import 'tinymce/plugins/advlist'
+import 'tinymce/plugins/autolink'
+import 'tinymce/plugins/lists'
+import 'tinymce/plugins/link'
+import 'tinymce/plugins/image'
+import 'tinymce/plugins/charmap'
+import 'tinymce/plugins/preview'
+import 'tinymce/plugins/anchor'
+import 'tinymce/plugins/searchreplace'
+import 'tinymce/plugins/visualblocks'
+import 'tinymce/plugins/code'
+import 'tinymce/plugins/fullscreen'
+import 'tinymce/plugins/insertdatetime'
+import 'tinymce/plugins/media'
+import 'tinymce/plugins/table'
+import 'tinymce/plugins/wordcount'
 import {
   createSection,
+  createTranslation,
   deleteSection,
   getPlatform,
   getPlatformTree,
@@ -13,30 +33,197 @@ import {
   moveSection,
   reorderSections,
   updateSection,
+  listTranslations,
+  updateTranslation,
 } from '@/api/manuals'
 import MediaPicker from '@/components/MediaPicker.vue'
 
 const route = useRoute()
-const router = useRouter()
 const platformKey = computed(() => route.params.slug)
 
 const platform = ref(null)
 const tree = ref([])
 const treeRef = ref(null)
 const activeId = ref(null)
-const active = ref(null) // 當前章節明細
+const active = ref(null)
 const loadingTree = ref(false)
 const loadingContent = ref(false)
 const saving = ref(false)
 const dirty = ref(false)
 
-let vditor = null
+// 翻譯相關
+const currentLang = ref('zh-hant')
+const translations = ref([])
+const currentTranslation = ref(null)
+
+const LANG_LABELS = {
+  'zh-hant': '繁體中文',
+  'zh-hans': '简体中文',
+  'en': 'English',
+  'pt': 'Português',
+}
+
+const availableLanguages = computed(() => platform.value?.languages || ['zh-hant'])
+
+const isOriginalLang = computed(() => currentLang.value === (platform.value?.default_language || 'zh-hant'))
+
+const displayTitle = computed(() => {
+  if (!active.value) return ''
+  if (isOriginalLang.value) return active.value.title
+  const trans = translations.value.find(t => t.language_code === currentLang.value)
+  return trans?.title || active.value.title
+})
+
+function onTitleInput(val) {
+  if (isOriginalLang.value) {
+    active.value.title = val
+  } else {
+    if (!currentTranslation.value) {
+      currentTranslation.value = {
+        section: active.value.id,
+        language_code: currentLang.value,
+        title: '',
+        content_markdown: '',
+        content_html: '',
+      }
+    }
+    currentTranslation.value.title = val
+  }
+  scheduleSave()
+}
+
+const translatedPlatformTitle = computed(() => {
+  if (!platform.value) return '載入中…'
+  const trans = platform.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.title || platform.value.title
+})
+
+const leftWidth = ref(300)
+let isResizing = false
+
+function startResize(e) {
+  isResizing = true
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+  const startX = e.clientX
+  const startWidth = leftWidth.value
+
+  function onMouseMove(ev) {
+    if (!isResizing) return
+    const newWidth = startWidth + (ev.clientX - startX)
+    if (newWidth >= 200 && newWidth <= 600) {
+      leftWidth.value = newWidth
+    }
+  }
+
+  function onMouseUp() {
+    isResizing = false
+    document.body.style.cursor = ''
+    document.body.style.userSelect = ''
+    document.removeEventListener('mousemove', onMouseMove)
+    document.removeEventListener('mouseup', onMouseUp)
+  }
+
+  document.addEventListener('mousemove', onMouseMove)
+  document.addEventListener('mouseup', onMouseUp)
+}
+
+const editorContent = ref('')
 let saveTimer = null
 
-const VDITOR_MODE_KEY = 'ers-vditor-mode'
+async function handleImageUpload(blobInfo, progress) {
+  const file = blobInfo.blob()
+  const fd = new FormData()
+  fd.append('file', file, blobInfo.filename())
+  
+  try {
+    const res = await fetch(`${import.meta.env.VITE_API_BASE || '/api'}/media/vditor-upload/`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token()}` },
+      body: fd,
+    })
+    const result = await res.json()
+    const succMap = result?.data?.succMap || {}
+    const url = Object.values(succMap)[0]
+    if (url) {
+      return url
+    }
+    throw new Error('上傳成功但未返回 URL')
+  } catch (e) {
+    console.error('上傳失敗:', e)
+    ElMessage.error('圖片上傳失敗')
+    return null
+  }
+}
 
-// 自定義表格插入
-const tableDialog = ref({ visible: false, rows: 3, cols: 3 })
+async function uploadFile(file) {
+  const fd = new FormData()
+  fd.append('file', file, file.name)
+  
+  const res = await fetch(`${import.meta.env.VITE_API_BASE || '/api'}/media/vditor-upload/`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token()}` },
+    body: fd,
+  })
+  const result = await res.json()
+  const succMap = result?.data?.succMap || {}
+  return Object.values(succMap)[0] || null
+}
+
+const editorInit = {
+  height: '100%',
+  menubar: false,
+  skin_url: '/skins/tinymce/ui/oxide',
+  content_css: '/skins/tinymce/content/default/content.min.css',
+  license_key: 'gpl',
+  plugins: [
+    'advlist', 'autolink', 'lists', 'link', 'image', 'charmap', 'preview',
+    'anchor', 'searchreplace', 'visualblocks', 'code', 'fullscreen',
+    'insertdatetime', 'media', 'table', 'wordcount'
+  ],
+  toolbar: 'undo redo | blocks | bold italic forecolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | removeformat | image media table link | ersLangSwitch | code fullscreen',
+  content_style: 'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 16px; }',
+  images_upload_handler: handleImageUpload,
+  file_picker_callback: (callback, value, meta) => {
+    if (meta.filetype === 'image' || meta.filetype === 'media') {
+      const input = document.createElement('input')
+      input.setAttribute('type', 'file')
+      input.setAttribute('accept', meta.filetype === 'image' ? 'image/*' : 'video/*,audio/*')
+      
+      input.onchange = async () => {
+        const file = input.files[0]
+        if (!file) return
+        try {
+          const url = await uploadFile(file)
+          if (url) callback(url)
+          else ElMessage.error('上傳失敗')
+        } catch (e) {
+          console.error('上傳錯誤:', e)
+          ElMessage.error('上傳失敗')
+        }
+      }
+      input.click()
+    }
+  },
+  setup: (editor) => {
+    editor.ui.registry.addMenuButton('ersLangSwitch', {
+      text: '語言',
+      icon: 'translate',
+      fetch: (callback) => {
+        const items = availableLanguages.value.map(lang => ({
+          type: 'menuitem',
+          text: LANG_LABELS[lang] || lang,
+          onAction: () => switchLanguage(lang)
+        }))
+        callback(items)
+      }
+    })
+    editor.on('Change KeyUp', () => {
+      dirty.value = true
+      scheduleSave()
+    })
+  }
+}
 
 // 媒體庫選擇
 const mediaPickerVisible = ref(false)
@@ -48,13 +235,16 @@ function token() {
 // ============ 載入 ============
 async function loadAll() {
   platform.value = await getPlatform(platformKey.value)
+  currentLang.value = platform.value.default_language || 'zh-hant'
   await loadTree(true)
 }
 
-async function loadTree(selectFirst = false) {
+async function loadTree(selectFirst = false, lang = null) {
   loadingTree.value = true
   try {
-    tree.value = await getPlatformTree(platformKey.value)
+    const params = {}
+    if (lang) params.lang = lang
+    tree.value = await getPlatformTree(platformKey.value, params)
     if (selectFirst) {
       const first = findFirst(tree.value)
       if (first) await selectNode(first.id)
@@ -75,95 +265,119 @@ async function selectNode(id) {
   loadingContent.value = true
   try {
     active.value = await getSection(id)
-    if (vditor) vditor.setValue(active.value.content_markdown || '', true)
+    await loadTranslations()
+    editorContent.value = isOriginalLang.value
+      ? active.value?.content_markdown || ''
+      : currentTranslation.value?.content_markdown || ''
   } finally {
     loadingContent.value = false
   }
 }
 
-// ============ Vditor ============
-function openTableDialog() {
-  tableDialog.value = { visible: true, rows: 3, cols: 3 }
+async function loadTranslations() {
+  if (!active.value) return
+  const data = await listTranslations({ section: active.value.id })
+  translations.value = Array.isArray(data) ? data : data.results || []
+  currentTranslation.value = translations.value.find(t => t.language_code === currentLang.value) || null
 }
 
-function insertTable() {
-  if (!vditor) return
-  const { rows, cols } = tableDialog.value
-  if (rows < 1 || cols < 1) return ElMessage.warning('行列數必須大於 0')
-  const header = '| ' + Array.from({ length: cols }, () => '標題').join(' | ') + ' |'
-  const sep = '| ' + Array.from({ length: cols }, () => '---').join(' | ') + ' |'
-  const body = Array.from({ length: rows - 1 }, () =>
-    '| ' + Array.from({ length: cols }, () => ' ').join(' | ') + ' |'
-  ).join('\n')
-  const md = `${header}\n${sep}\n${body}\n`
-  vditor.insertValue(md)
-  tableDialog.value.visible = false
+async function switchLanguage(lang) {
+  if (dirty.value) await save(true)
+  
+  // 先更新內容，再切換語言（避免 Editor 重建時的競態條件）
+  const newIsOriginal = lang === (platform.value?.default_language || 'zh-hant')
+  const newTranslation = translations.value.find(t => t.language_code === lang) || null
+  
+  if (newIsOriginal) {
+    editorContent.value = active.value?.content_markdown || ''
+  } else if (newTranslation) {
+    editorContent.value = newTranslation.content_markdown || ''
+  } else {
+    editorContent.value = ''
+  }
+  
+  currentLang.value = lang
+  currentTranslation.value = newTranslation
+  
+  await loadTree(false, newIsOriginal ? null : lang)
+  
+  if (!newIsOriginal && !newTranslation && active.value) {
+    await autoTranslate(lang)
+  }
 }
 
+async function autoTranslate(targetLang) {
+  if (!active.value) return
+  
+  const originalTitle = active.value.title || ''
+  const originalContent = active.value.content_markdown || ''
+  
+  if (!originalContent) {
+    editorContent.value = ''
+    return
+  }
+  
+  loadingContent.value = true
+  try {
+    const sourceLang = 'zh-TW'
+    const langMap = { 'zh-hans': 'zh-CN', 'en': 'en', 'pt': 'pt' }
+    const target = langMap[targetLang] || targetLang
+    
+    const titlePromise = originalTitle
+      ? fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(originalTitle)}&langpair=${sourceLang}|${target}`)
+          .then(r => r.json()).then(d => d.responseData?.translatedText || originalTitle)
+      : Promise.resolve('')
+    
+    const contentPromise = fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(originalContent)}&langpair=${sourceLang}|${target}`)
+      .then(r => r.json()).then(d => d.responseData?.translatedText || originalContent)
+    
+    const [translatedTitle, translatedContent] = await Promise.all([titlePromise, contentPromise])
+    
+    const translationData = {
+      section: active.value.id,
+      language_code: targetLang,
+      title: translatedTitle,
+      content_markdown: translatedContent,
+      content_html: `<p>${translatedContent}</p>`,
+    }
+    
+    const saved = await createTranslation(translationData)
+    currentTranslation.value = saved
+    
+    const idx = translations.value.findIndex(t => t.language_code === targetLang)
+    if (idx >= 0) translations.value[idx] = saved
+    else translations.value.push(saved)
+    
+    editorContent.value = translatedContent
+    ElMessage.success('已自動翻譯')
+  } catch (e) {
+    console.error('翻譯失敗:', e)
+    ElMessage.warning('自動翻譯失敗，請手動翻譯')
+    editorContent.value = active.value?.content_markdown || ''
+  } finally {
+    loadingContent.value = false
+  }
+}
+
+// ============ 媒體庫 ============
 function onPickMedia(m) {
-  if (!vditor) return
   const url = m.url || m.path
   const name = m.original_name || m.path
   const isImage = /\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)$/i.test(name)
   const isVideo = /\.(mp4|webm|ogg|mov|avi)$/i.test(name)
-  let md = ''
+  
   if (isImage) {
-    md = `![${name}](${url})`
+    editorContent.value += `<p><img src="${url}" alt="${name}" /></p>`
   } else if (isVideo) {
-    md = `<video src="${url}" controls></video>`
+    editorContent.value += `<video src="${url}" controls></video>`
   } else {
-    md = `[${name}](${url})`
+    editorContent.value += `<p><a href="${url}">${name}</a></p>`
   }
-  vditor.insertValue(md + '\n')
+  dirty.value = true
+  scheduleSave()
 }
 
-async function initVditor() {
-  await nextTick()
-  vditor = new Vditor('vditor', {
-    height: '100%',
-    mode: localStorage.getItem(VDITOR_MODE_KEY) || 'wysiwyg',
-    cache: { enable: false },
-    preview: { hljs: { lineNumber: true, style: 'github' } },
-    toolbar: [
-      'emoji', 'headings', 'bold', 'italic', 'strike', '|',
-      'line', 'quote', 'list', 'order-list', 'check', 'outdent', 'indent', '|',
-      'code', 'inline-code', 'link',
-      {
-        name: 'custom-table',
-        tipPosition: 's',
-        tip: '插入表格',
-        className: 'right',
-        icon: '<svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path d="M928 128H96c-35.2 0-64 28.8-64 64v640c0 35.2 28.8 64 64 64h832c35.2 0 64-28.8 64-64V192c0-35.2-28.8-64-64-64zM320 832H160V672h160v160zm0-224H160V448h160v160zm0-224H160V224h160v160zm224 448H384V672h160v160zm0-224H384V448h160v160zm0-224H384V224h160v160zm224 448H608V672h160v160zm0-224H608V448h160v160zm0-224H608V224h160v160z"/></svg>',
-        click: () => openTableDialog(),
-      },
-      '|',
-      'upload', 'record', '|',
-      'undo', 'redo', '|',
-      'edit-mode', 'preview', 'fullscreen', '|',
-      'help',
-    ],
-    toolbarConfig: { pin: true },
-    upload: {
-      url: `${import.meta.env.VITE_API_BASE || '/api'}/media/vditor-upload/`,
-      fieldName: 'file[]',
-      multiple: true,
-      accept: 'image/*,video/*,application/pdf,audio/*,application/zip',
-      // Vditor 的 headers 僅接受純物件；改用 setHeaders() 每次上傳前動態帶 JWT
-      setHeaders: () => ({ Authorization: `Bearer ${token()}` }),
-      filename: (name) => name.replace(/[^(a-zA-Z0-9\u4e00-\u9fa5.)]/g, ''),
-    },
-    input: (value) => {
-      dirty.value = true
-      active.value && (active.value.content_markdown = value)
-      scheduleSave()
-    },
-    after: () => {
-      if (active.value) vditor.setValue(active.value.content_markdown || '', true)
-    },
-  })
-}
-
-// ============ 儲存（防抖自動存） ============
+// ============ 儲存 ============
 function scheduleSave() {
   if (saveTimer) clearTimeout(saveTimer)
   saveTimer = setTimeout(() => save(), 2000)
@@ -172,18 +386,44 @@ function scheduleSave() {
 async function save(silent = false) {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null }
   if (!active.value) return
-  if (!vditor) return
   saving.value = true
   try {
-    const markdown = vditor.getValue()
-    const html = vditor.getHTML()
-    await updateSection(active.value.id, {
-      title: active.value.title,
-      content_markdown: markdown,
-      content_html: html,
-    })
-    active.value.content_markdown = markdown
-    active.value.content_html = html
+    const html = editorContent.value
+    
+    if (isOriginalLang.value) {
+      await updateSection(active.value.id, {
+        title: active.value.title,
+        content_markdown: html,
+        content_html: html,
+      })
+      active.value.content_markdown = html
+      active.value.content_html = html
+    } else {
+      const existingTranslation = translations.value.find(
+        t => t.language_code === currentLang.value && t.section === active.value.id
+      )
+      
+      const translationData = {
+        section: active.value.id,
+        language_code: currentLang.value,
+        title: currentTranslation.value?.title || '',
+        content_markdown: html,
+        content_html: html,
+      }
+      
+      let saved
+      if (existingTranslation) {
+        saved = await updateTranslation(existingTranslation.id, translationData)
+      } else {
+        saved = await createTranslation(translationData)
+      }
+      
+      currentTranslation.value = saved
+      const idx = translations.value.findIndex(t => t.language_code === currentLang.value)
+      if (idx >= 0) translations.value[idx] = saved
+      else translations.value.push(saved)
+    }
+    
     dirty.value = false
     if (!silent) ElMessage.success('已儲存')
   } finally {
@@ -193,36 +433,110 @@ async function save(silent = false) {
 
 // ============ 章節操作 ============
 async function addRoot() {
-  const { value } = await ElMessageBox.prompt('章節標題', '新增頂層章節', {
+  const isDefaultLang = currentLang.value === (platform.value?.default_language || 'zh-hant')
+  const langLabels = { 'zh-hant': '繁體中文', 'zh-hans': '简体中文', 'en': 'English', 'pt': 'Português' }
+  const langLabel = langLabels[currentLang.value] || currentLang.value
+
+  const promptTitle = isDefaultLang ? '新增頂層章節' : `新增頂層章節（${langLabel}）`
+
+  const { value } = await ElMessageBox.prompt('章節標題', promptTitle, {
     confirmButtonText: '新增', cancelButtonText: '取消', inputPattern: /.+/,
     inputErrorMessage: '標題必填',
   })
-  const s = await createSection({ platform: platform.value.id, title: value })
-  await loadTree()
-  await selectNode(s.id)
+
+  if (isDefaultLang) {
+    const s = await createSection({ platform: platform.value.id, title: value })
+    await loadTree()
+    await selectNode(s.id)
+  } else {
+    const s = await createSection({ platform: platform.value.id, title: 'New Section' })
+    await createTranslation({
+      section: s.id,
+      language_code: currentLang.value,
+      title: value,
+      content_markdown: '',
+      content_html: '',
+    })
+    await loadTree(false, currentLang.value)
+    await selectNode(s.id)
+  }
   ElMessage.success('已新增')
 }
 
 async function addChild() {
   if (!activeId.value) return ElMessage.warning('請先選擇一個父章節')
-  const { value } = await ElMessageBox.prompt('章節標題', `在「${active.value?.title}」下新增子章節`, {
+  const isDefaultLang = currentLang.value === (platform.value?.default_language || 'zh-hant')
+  const langLabels = { 'zh-hant': '繁體中文', 'zh-hans': '简体中文', 'en': 'English', 'pt': 'Português' }
+  const langLabel = langLabels[currentLang.value] || currentLang.value
+
+  const promptTitle = isDefaultLang
+    ? `在「${active.value?.title}」下新增子章節`
+    : `在「${active.value?.title}」下新增子章節（${langLabel}）`
+
+  const { value } = await ElMessageBox.prompt('章節標題', promptTitle, {
     confirmButtonText: '新增', cancelButtonText: '取消', inputPattern: /.+/, inputErrorMessage: '標題必填',
   })
-  const s = await createSection({ platform: platform.value.id, parent: activeId.value, title: value })
-  await loadTree()
-  await selectNode(s.id)
+
+  if (isDefaultLang) {
+    const s = await createSection({ platform: platform.value.id, parent: activeId.value, title: value })
+    await loadTree()
+    await selectNode(s.id)
+  } else {
+    const s = await createSection({ platform: platform.value.id, parent: activeId.value, title: active.value?.title || 'New Section' })
+    await createTranslation({
+      section: s.id,
+      language_code: currentLang.value,
+      title: value,
+      content_markdown: '',
+      content_html: '',
+    })
+    await loadTree(false, currentLang.value)
+    await selectNode(s.id)
+  }
   ElMessage.success('已新增')
 }
 
 async function rename() {
   if (!active.value) return
+  const currentTitle = displayTitle.value
   const { value } = await ElMessageBox.prompt('新標題', '重新命名', {
     confirmButtonText: '儲存', cancelButtonText: '取消',
-    inputValue: active.value.title, inputPattern: /.+/, inputErrorMessage: '標題必填',
+    inputValue: currentTitle, inputPattern: /.+/, inputErrorMessage: '標題必填',
   })
-  await updateSection(active.value.id, { title: value })
-  active.value.title = value
-  await loadTree()
+  
+  if (isOriginalLang.value) {
+    await updateSection(active.value.id, { title: value })
+    active.value.title = value
+  } else {
+    if (!currentTranslation.value) {
+      currentTranslation.value = {
+        section: active.value.id,
+        language_code: currentLang.value,
+        title: '',
+        content_markdown: active.value.content_markdown || '',
+        content_html: active.value.content_html || '',
+      }
+    }
+    currentTranslation.value.title = value
+    
+    const translationData = {
+      section: active.value.id,
+      language_code: currentLang.value,
+      title: value,
+      content_markdown: currentTranslation.value.content_markdown,
+      content_html: currentTranslation.value.content_html || '',
+    }
+    const existing = translations.value.find(t => t.language_code === currentLang.value)
+    if (existing) {
+      await updateTranslation(existing.id, translationData)
+    } else {
+      await createTranslation(translationData)
+    }
+    const idx = translations.value.findIndex(t => t.language_code === currentLang.value)
+    if (idx >= 0) translations.value[idx] = { ...currentTranslation.value }
+    else translations.value.push({ ...currentTranslation.value })
+  }
+  await loadTree(false, isOriginalLang.value ? null : currentLang.value)
   ElMessage.success('已重新命名')
 }
 
@@ -238,14 +552,11 @@ async function remove() {
 
 // ============ 拖拽排序 ============
 function allowDrop(_drag, dropNode, type) {
-  // 允許任意位置（inner/before/after）
   return !!dropNode
 }
 
 async function onDrop(draggingNode, dropNode, dropType) {
-  // 取得拖落後目標父層與其子節點順序
-  const parentNode =
-    dropType === 'inner' ? dropNode : dropNode.parent
+  const parentNode = dropType === 'inner' ? dropNode : dropNode.parent
   const isRoot = !parentNode || parentNode.level === 0
   const parentId = isRoot ? null : parentNode.data.id
   const siblings = parentNode.childNodes
@@ -260,23 +571,21 @@ async function onDrop(draggingNode, dropNode, dropType) {
 
 onMounted(async () => {
   await loadAll()
-  await initVditor()
 })
 
 onBeforeUnmount(() => {
   if (saveTimer) clearTimeout(saveTimer)
-  if (vditor) { try { vditor.destroy() } catch (e) {} vditor = null }
 })
 </script>
 
 <template>
   <div class="editor">
     <!-- 左：目錄樹 -->
-    <div class="pane left">
+    <div class="pane left" :style="{ width: leftWidth + 'px' }">
       <div class="pane-head">
         <div class="head-left">
           <img v-if="platform?.logo_url" :src="platform.logo_url" class="head-logo" :alt="platform.title" />
-          <span class="title">{{ platform?.title || '載入中…' }}</span>
+          <span class="title">{{ translatedPlatformTitle }}</span>
         </div>
         <el-button size="small" type="primary" link @click="addRoot">+ 頂層</el-button>
       </div>
@@ -302,11 +611,12 @@ onBeforeUnmount(() => {
         </el-tree>
       </div>
     </div>
+    <div class="resizer" @mousedown="startResize"></div>
 
     <!-- 右：編輯區 -->
     <div class="pane right">
       <div v-if="active" class="editor-toolbar">
-        <el-input v-model="active.title" class="title-input" @change="rename" />
+        <el-input :model-value="displayTitle" class="title-input" @update:model-value="onTitleInput" />
         <el-button-group>
           <el-button size="small" @click="addChild">新增子章節</el-button>
           <el-button size="small" @click="rename">重新命名</el-button>
@@ -318,25 +628,31 @@ onBeforeUnmount(() => {
         </el-button>
       </div>
 
-      <div v-if="active" id="vditor" class="vditor-host" v-loading="loadingContent" />
+      <!-- 語言切換標籤 -->
+      <div v-if="active && availableLanguages.length > 1" class="lang-tabs">
+        <div
+          v-for="lang in availableLanguages"
+          :key="lang"
+          class="lang-tab"
+          :class="{ active: currentLang === lang }"
+          @click="switchLanguage(lang)"
+        >
+          {{ LANG_LABELS[lang] }}
+          <span v-if="lang !== platform?.default_language" class="lang-status">
+            <span v-if="translations.find(t => t.language_code === lang)" class="translated">✓</span>
+            <span v-else class="untranslated">○</span>
+          </span>
+        </div>
+      </div>
+
+      <div v-if="active" class="editor-host" v-loading="loadingContent">
+        <Editor
+          v-model="editorContent"
+          :init="editorInit"
+        />
+      </div>
       <el-empty v-else description="請從左側選擇或新增章節" class="empty" />
     </div>
-
-    <!-- 插入表格彈窗 -->
-    <el-dialog v-model="tableDialog.visible" title="插入表格" width="360px" append-to-body>
-      <el-form label-width="60px">
-        <el-form-item label="行數">
-          <el-input-number v-model="tableDialog.rows" :min="1" :max="50" />
-        </el-form-item>
-        <el-form-item label="列數">
-          <el-input-number v-model="tableDialog.cols" :min="1" :max="20" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="tableDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="insertTable">插入</el-button>
-      </template>
-    </el-dialog>
 
     <!-- 媒體庫選擇 -->
     <MediaPicker v-model="mediaPickerVisible" title="從媒體庫插入" @select="onPickMedia" />
@@ -350,8 +666,16 @@ onBeforeUnmount(() => {
   height: calc(100vh - 110px);
 }
 .pane { background: #fff; border-radius: 8px; display: flex; flex-direction: column; overflow: hidden; }
-.left { width: 300px; }
+.left { width: 300px; flex-shrink: 0; }
 .right { flex: 1; min-width: 0; }
+.resizer {
+  width: 4px;
+  cursor: col-resize;
+  background: transparent;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+.resizer:hover { background: #165dff; }
 .pane-head {
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 12px; border-bottom: 1px solid #f0f0f0;
@@ -368,6 +692,49 @@ onBeforeUnmount(() => {
 }
 .title-input { width: 280px; }
 .title-input :deep(input) { font-weight: 600; }
-.vditor-host { flex: 1; min-height: 0; }
+.editor-host { flex: 1; min-height: 0; }
+.editor-host :deep(.tox-tinymce) { border: none !important; }
 .empty { margin: auto; }
+
+/* 語言切換標籤 */
+.lang-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #f0f0f0;
+  background: #fafafa;
+}
+.lang-tab {
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #4e5969;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.lang-tab:hover {
+  background: #e5e6eb;
+}
+.lang-tab.active {
+  background: #165dff;
+  color: #fff;
+}
+.lang-status {
+  font-size: 11px;
+}
+.lang-status .translated {
+  color: #52c41a;
+}
+.lang-tab.active .lang-status .translated {
+  color: #fff;
+}
+.lang-status .untranslated {
+  color: #c0c4cc;
+}
+.lang-tab.active .lang-status .untranslated {
+  color: rgba(255, 255, 255, 0.7);
+}
 </style>

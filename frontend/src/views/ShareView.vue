@@ -1,13 +1,16 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { getShareChangelogs, getShareCustomerSupports, getShareMeta, getShareSection, getShareTree, searchShare, unlockShare } from '@/api/publicShare'
 import { useSiteConfigStore } from '@/stores/siteConfig'
 import SearchBox from '@/components/SearchBox.vue'
 import ManualReader from '@/components/ManualReader.vue'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 
 const route = useRoute()
+const { locale } = useI18n()
 const token = computed(() => route.params.token)
 const site = useSiteConfigStore()
 
@@ -24,6 +27,11 @@ const activeSection = ref(null)
 const loadingTree = ref(false)
 const loadingContent = ref(false)
 const tocOpen = ref(false)
+const currentLang = ref(locale.value)
+
+const isOriginalLang = computed(() => {
+  return currentLang.value === (meta.value?.default_language || 'zh-hant')
+})
 
 // 更新日志
 const changelogDrawer = ref(false)
@@ -34,6 +42,56 @@ const loadingChangelogs = ref(false)
 const customerSupportDrawer = ref(false)
 const customerSupports = ref([])
 const loadingCustomerSupports = ref(false)
+
+// 當前語言的翻譯內容
+const translatedPlatformTitle = computed(() => {
+  if (!meta.value) return ''
+  const trans = meta.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.title || meta.value.title
+})
+
+const translatedPlatformDescription = computed(() => {
+  if (!meta.value) return ''
+  const trans = meta.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.description || meta.value.description
+})
+
+const translatedTitle = computed(() => {
+  if (!activeSection.value) return ''
+  const trans = activeSection.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.title || activeSection.value.title
+})
+
+const translatedContentHtml = computed(() => {
+  if (!activeSection.value) return ''
+  const trans = activeSection.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.content_html || activeSection.value.content_html
+})
+
+const translatedContentMarkdown = computed(() => {
+  if (!activeSection.value) return ''
+  const trans = activeSection.value.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.content_markdown || activeSection.value.content_markdown
+})
+
+function getTranslatedChangelogTitle(cl) {
+  const trans = cl.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.title || cl.title
+}
+
+function getTranslatedChangelogContent(cl) {
+  const trans = cl.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.content || cl.content
+}
+
+function getTranslatedCustomerSupportName(cs) {
+  const trans = cs.translations?.find(t => t.language_code === currentLang.value)
+  return trans?.contact_name || cs.contact_name
+}
+
+const availableLanguages = computed(() => {
+  return meta.value?.languages || ['zh-hant']
+})
 
 async function boot() {
   phase.value = 'loading'
@@ -72,13 +130,18 @@ async function enterContent(pwd) {
 async function loadTree(pwd) {
   loadingTree.value = true
   try {
-    const data = await getShareTree(token.value, pwd)
+    const lang = isOriginalLang.value ? null : currentLang.value
+    const data = await getShareTree(token.value, pwd, lang)
     tree.value = data.tree || []
     const first = findFirstWithContent(tree.value) || tree.value[0]
     if (first) await selectNode(first.id)
   } finally {
     loadingTree.value = false
   }
+}
+
+function switchLang(lang) {
+  currentLang.value = lang
 }
 
 function findFirstWithContent(nodes) {
@@ -100,14 +163,16 @@ async function selectNode(id) {
 }
 
 function doSearch(q) {
-  return searchShare(token.value, q, unlockedPassword.value)
+  const lang = isOriginalLang.value ? null : currentLang.value
+  return searchShare(token.value, q, unlockedPassword.value, lang)
 }
 
 async function openChangelog() {
   changelogDrawer.value = true
   loadingChangelogs.value = true
   try {
-    const data = await getShareChangelogs(token.value, unlockedPassword.value)
+    const lang = isOriginalLang.value ? null : currentLang.value
+    const data = await getShareChangelogs(token.value, unlockedPassword.value, lang)
     changelogs.value = Array.isArray(data) ? data : data.results || []
   } finally {
     loadingChangelogs.value = false
@@ -118,12 +183,20 @@ async function openCustomerSupport() {
   customerSupportDrawer.value = true
   loadingCustomerSupports.value = true
   try {
-    const data = await getShareCustomerSupports(token.value, unlockedPassword.value)
+    const lang = isOriginalLang.value ? null : currentLang.value
+    const data = await getShareCustomerSupports(token.value, unlockedPassword.value, lang)
     customerSupports.value = Array.isArray(data) ? data : data.results || []
   } finally {
     loadingCustomerSupports.value = false
   }
 }
+
+watch(currentLang, (newLang) => {
+  if (meta.value && phase.value === 'content') {
+    const pwd = unlockedPassword.value || ''
+    loadTree(pwd)
+  }
+})
 
 onMounted(boot)
 </script>
@@ -132,12 +205,13 @@ onMounted(boot)
   <!-- 密碼 / 失效 / 載入 -->
   <div v-if="phase !== 'content'" class="gate">
     <el-card class="gate-card">
-      <div class="brand">{{ phase === 'password' ? '🔒' : phase === 'error' ? '⚠️' : '⏳' }}</div>
-      <h2 v-if="phase === 'password'">{{ meta?.title }}</h2>
-      <h2 v-else-if="phase === 'error'">無法存取</h2>
-      <h2 v-else>載入中…</h2>
+      <div v-if="phase !== 'password'" class="brand">{{ phase === 'error' ? '⚠️' : '⏳' }}</div>
+      <h2 v-if="phase === 'error'">無法存取</h2>
+      <h2 v-else-if="phase === 'loading'">載入中…</h2>
 
       <template v-if="phase === 'password'">
+        <img v-if="meta?.platform_logo_url" :src="meta.platform_logo_url" class="gate-logo" :alt="translatedPlatformTitle" />
+        <h2>{{ translatedPlatformTitle }}</h2>
         <p class="hint">此文檔受密碼保護，請輸入密碼以查看</p>
         <el-input v-model="password" type="password" show-password placeholder="存取密碼" @keyup.enter="submitPassword" />
         <el-button type="primary" class="unlock-btn" :loading="submitting" @click="submitPassword">解鎖</el-button>
@@ -150,15 +224,14 @@ onMounted(boot)
   <div v-else class="reader">
     <div class="mobile-bar">
       <el-button size="small" @click="tocOpen = true">☰ 目錄</el-button>
-      <span class="mb-title">{{ meta?.title }}</span>
+      <span class="mb-title">{{ translatedPlatformTitle }}</span>
     </div>
 
     <div class="body">
       <aside class="toc" :class="{ open: tocOpen }">
         <div class="toc-head">
-          <img v-if="meta?.platform_logo_url" :src="meta.platform_logo_url" class="toc-logo" :alt="meta?.title" />
-          <span class="toc-title">{{ meta?.title }}</span>
-          <el-tag size="small" type="info">{{ meta?.scope_display }}</el-tag>
+          <img v-if="meta?.platform_logo_url" :src="meta.platform_logo_url" class="toc-logo" :alt="translatedPlatformTitle" />
+          <span class="toc-title">{{ translatedPlatformTitle }}</span>
           <el-button class="toc-close" link @click="tocOpen = false">✕</el-button>
         </div>
         <div class="toc-search">
@@ -183,7 +256,11 @@ onMounted(boot)
 
       <main class="main">
         <div class="main-head">
-          <span />
+          <LanguageSwitcher
+            :platform-languages="availableLanguages"
+            v-model="currentLang"
+            size="small"
+          />
           <div class="head-actions">
             <el-button
               v-if="meta?.customer_support_count"
@@ -192,7 +269,7 @@ onMounted(boot)
               plain
               @click="openCustomerSupport"
             >
-              🎧 客服支援（{{ meta.customer_support_count }}）
+              🎧 {{ $t('share.customerSupport') }}（{{ meta.customer_support_count }}）
             </el-button>
             <el-button
               v-if="meta?.changelog_count"
@@ -201,16 +278,16 @@ onMounted(boot)
               plain
               @click="openChangelog"
             >
-              📋 更新日志（{{ meta.changelog_count }}）
+              📋 {{ $t('share.changelog') }}（{{ meta.changelog_count }}）
             </el-button>
           </div>
         </div>
         <div v-loading="loadingContent" class="main-scroll">
           <ManualReader
             v-if="activeSection"
-            :title="activeSection.title"
-            :content-html="activeSection.content_html"
-            :content-markdown="activeSection.content_markdown"
+            :title="translatedTitle"
+            :content-html="translatedContentHtml"
+            :content-markdown="translatedContentMarkdown"
           />
           <el-empty v-else description="請從左側選擇章節" />
         </div>
@@ -220,13 +297,13 @@ onMounted(boot)
     <!-- 更新日志抽屜 -->
     <el-drawer
       v-model="changelogDrawer"
-      title="更新日志"
+      :title="`${$t('share.changelog')} — ${translatedPlatformTitle}`"
       :size="480"
       direction="rtl"
     >
       <div v-loading="loadingChangelogs">
         <div v-if="!changelogs.length && !loadingChangelogs" class="cl-empty">
-          暫無更新日志
+          {{ $t('changelog.empty') }}
         </div>
         <el-timeline v-else>
           <el-timeline-item
@@ -236,11 +313,11 @@ onMounted(boot)
             placement="top"
           >
             <el-card shadow="never">
-              <div class="cl-title">{{ cl.title }}</div>
+              <div class="cl-title">{{ getTranslatedChangelogTitle(cl) }}</div>
               <div class="cl-meta">
-                <span v-if="cl.created_by">{{ cl.created_by }}</span>
+                <span v-if="cl.created_by">{{ cl.created_by.replace(/（.*?）/, '') }}</span>
               </div>
-              <div v-if="cl.content" class="cl-content">{{ cl.content }}</div>
+              <div v-if="getTranslatedChangelogContent(cl)" class="cl-content">{{ getTranslatedChangelogContent(cl) }}</div>
             </el-card>
           </el-timeline-item>
         </el-timeline>
@@ -250,27 +327,27 @@ onMounted(boot)
     <!-- 客服支援抽屜 -->
     <el-drawer
       v-model="customerSupportDrawer"
-      title="客服支援"
+      :title="`${$t('share.customerSupport')} — ${translatedPlatformTitle}`"
       :size="480"
       direction="rtl"
     >
       <div v-loading="loadingCustomerSupports">
         <div v-if="!customerSupports.length && !loadingCustomerSupports" class="cs-empty">
-          暫無客服聯絡人
+          {{ $t('customerSupport.empty') }}
         </div>
         <div v-else class="cs-list">
           <el-card v-for="cs in customerSupports" :key="cs.id" shadow="never" class="cs-card">
-            <div class="cs-name">{{ cs.contact_name }}</div>
+            <div class="cs-name">{{ getTranslatedCustomerSupportName(cs) }}</div>
             <div v-if="cs.phone" class="cs-info">
-              <span class="cs-label">電話：</span>
+              <span class="cs-label">{{ $t('customerSupport.phone') }}：</span>
               <span>{{ cs.phone }}</span>
             </div>
             <div v-if="cs.email" class="cs-info">
-              <span class="cs-label">電郵：</span>
+              <span class="cs-label">{{ $t('customerSupport.email') }}：</span>
               <span>{{ cs.email }}</span>
             </div>
             <div v-if="cs.wechat_id" class="cs-info">
-              <span class="cs-label">微信號：</span>
+              <span class="cs-label">{{ $t('customerSupport.wechatId') }}：</span>
               <span>{{ cs.wechat_id }}</span>
             </div>
             <div v-if="cs.wechat_qrcode_url" class="cs-qrcode">
@@ -288,7 +365,7 @@ onMounted(boot)
 
     <!-- 頁脚版權 -->
     <div v-if="site.footer_copyright" class="share-footer">
-      {{ site.footer_copyright }}
+      © {{ new Date().getFullYear() }} {{ site.footer_copyright }}
     </div>
   </div>
 </template>
@@ -301,6 +378,7 @@ onMounted(boot)
 .gate-card { width: 400px; border-radius: 12px; text-align: center; padding: 12px; }
 .brand { font-size: 40px; margin-bottom: 8px; }
 .gate-card h2 { margin: 8px 0; }
+.gate-logo { width: 64px; height: 64px; object-fit: contain; border-radius: 8px; margin-bottom: 8px; }
 .hint { color: #86909c; margin: 8px 0 16px; }
 .unlock-btn { width: 100%; margin-top: 12px; }
 

@@ -1,9 +1,12 @@
 <script setup>
 import { ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { Search } from '@element-plus/icons-vue'
 
+const { t } = useI18n()
+
 const props = defineProps({
-  placeholder: { type: String, default: '搜索關鍵字…' },
+  placeholder: { type: String, default: '' },
   search: { type: Function, required: true }, // (q) => Promise<{results: []}>
 })
 
@@ -45,7 +48,7 @@ function onBlur() {
   <div class="sb">
     <el-input
       v-model="keyword"
-      :placeholder="placeholder"
+      :placeholder="placeholder || $t('common.search') + '…'"
       size="small"
       clearable
       @blur="onBlur"
@@ -54,8 +57,8 @@ function onBlur() {
       <template #prefix><el-icon><Search /></el-icon></template>
     </el-input>
     <div v-if="show" class="popover">
-      <div v-if="loading" class="ph">搜尋中…</div>
-      <div v-else-if="!results.length && keyword" class="ph">無符合結果</div>
+      <div v-if="loading" class="ph">{{ $t('common.searching') }}…</div>
+      <div v-else-if="!results.length && keyword" class="ph">{{ $t('common.noResults') }}</div>
       <div
         v-for="r in results"
         :key="r.id"

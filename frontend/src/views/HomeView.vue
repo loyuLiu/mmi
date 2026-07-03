@@ -1,10 +1,12 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { listPlatforms } from '@/api/manuals'
 import { useAuthStore } from '@/stores/auth'
 
 const router = useRouter()
+const { locale } = useI18n()
 const auth = useAuthStore()
 const loading = ref(false)
 const platforms = ref([])
@@ -21,6 +23,16 @@ async function load() {
 
 function open(p) {
   router.push({ name: 'reader', params: { slug: p.slug || p.id } })
+}
+
+function getTranslatedTitle(p) {
+  const trans = p.translations?.find(t => t.language_code === locale.value)
+  return trans?.title || p.title
+}
+
+function getTranslatedDescription(p) {
+  const trans = p.translations?.find(t => t.language_code === locale.value)
+  return trans?.description || p.description
 }
 
 onMounted(load)
@@ -43,12 +55,12 @@ onMounted(load)
           @click="open(p)"
         >
           <div class="cover" :style="!p.logo_url ? { background: 'linear-gradient(135deg,#165dff,#4080ff)' } : {}">
-            <img v-if="p.logo_url" :src="p.logo_url" class="cover-logo" :alt="p.title" />
-            <span v-else class="cover-text">{{ p.title.charAt(0) }}</span>
+            <img v-if="p.logo_url" :src="p.logo_url" class="cover-logo" :alt="getTranslatedTitle(p)" />
+            <span v-else class="cover-text">{{ getTranslatedTitle(p).charAt(0) }}</span>
           </div>
           <div class="info">
-            <div class="title">{{ p.title }}</div>
-            <div class="desc">{{ p.description || '（無説明）' }}</div>
+            <div class="title">{{ getTranslatedTitle(p) }}</div>
+            <div class="desc">{{ getTranslatedDescription(p) || '（無説明）' }}</div>
             <div class="meta">
               <el-tag size="small">{{ p.section_count }} 章節</el-tag>
               <el-tag v-if="p.can_edit" size="small" type="warning">可編輯</el-tag>

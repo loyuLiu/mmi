@@ -1,11 +1,14 @@
 <script setup>
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteConfigStore } from '@/stores/siteConfig'
+import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 
 const router = useRouter()
 const auth = useAuthStore()
 const site = useSiteConfigStore()
+const { t } = useI18n()
 
 function onLogout() {
   auth.logout()
@@ -19,30 +22,35 @@ function onLogout() {
       <div class="brand" @click="router.push({ name: 'home' })">
         <img v-if="site.hasLogo" :src="site.logo_url" class="logo-img" alt="logo" />
         <span v-else class="logo">Loyu</span>
-        <span class="title">{{ site.site_name || '平臺文檔' }}</span>
+        <span class="title">{{ site.site_name || t('common.appName') }}</span>
       </div>
 
       <div class="nav">
-        <router-link :to="{ name: 'home' }">我的文檔</router-link>
-        <router-link v-if="auth.isEditor" :to="{ name: 'admin' }">文檔管理</router-link>
-        <router-link v-if="auth.isEditor" :to="{ name: 'admin-media' }">媒體庫</router-link>
-        <router-link v-if="auth.isEditor" :to="{ name: 'admin-shares' }">分享管理</router-link>
-        <router-link v-if="auth.user?.is_super_admin" :to="{ name: 'admin-users' }">用戶管理</router-link>
-        <router-link v-if="auth.user?.is_super_admin" :to="{ name: 'admin-settings' }">站點設定</router-link>
+        <router-link :to="{ name: 'home' }">{{ t('nav.home') }}</router-link>
+        <router-link v-if="auth.isEditor" :to="{ name: 'admin' }">{{ t('nav.admin') }}</router-link>
+        <router-link v-if="auth.isEditor" :to="{ name: 'admin-media' }">{{ t('nav.media') }}</router-link>
+        <router-link v-if="auth.isEditor" :to="{ name: 'admin-publish' }">{{ t('nav.publish') }}</router-link>
+        <router-link v-if="auth.user?.is_super_admin" :to="{ name: 'admin-users' }">{{ t('nav.users') }}</router-link>
+        <router-link v-if="auth.user?.is_super_admin" :to="{ name: 'admin-settings' }">{{ t('nav.settings') }}</router-link>
       </div>
 
-      <el-dropdown v-if="auth.user">
-        <span class="user">
-          <el-avatar :size="28">{{ auth.user.username.charAt(0).toUpperCase() }}</el-avatar>
-          <span class="name">{{ auth.user.username }}</span>
-          <el-tag size="small" type="info">{{ auth.user.role }}</el-tag>
-        </span>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item @click="onLogout">登出</el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
+      <div class="header-right">
+        <LanguageSwitcher size="small" />
+        <el-dropdown v-if="auth.user">
+          <span class="user">
+            <el-avatar v-if="auth.user.avatar_url" :size="28" :src="auth.user.avatar_url" />
+            <el-avatar v-else :size="28">{{ auth.user.username.charAt(0).toUpperCase() }}</el-avatar>
+            <span class="name">{{ auth.user.username }}</span>
+            <el-tag size="small" type="info">{{ auth.user.role_display || auth.user.role }}</el-tag>
+          </span>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item @click="router.push({ name: 'profile' })">{{ t('nav.profile') }}</el-dropdown-item>
+              <el-dropdown-item divided @click="onLogout">{{ t('nav.logout') }}</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
     </el-header>
 
     <el-main class="main">
@@ -50,7 +58,7 @@ function onLogout() {
     </el-main>
 
     <footer v-if="site.footer_copyright" class="footer">
-      {{ site.footer_copyright }}
+      © {{ new Date().getFullYear() }} {{ site.footer_copyright }}
     </footer>
   </el-container>
 </template>
@@ -102,6 +110,11 @@ function onLogout() {
 .nav a.router-link-active {
   color: #165dff;
   font-weight: 600;
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
 }
 .user {
   display: flex;

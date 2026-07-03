@@ -9,7 +9,7 @@ import re
 from django.db.models import Q
 from django.db.models.expressions import RawSQL
 
-from .models import Section
+from .models import Section, SectionTranslation
 
 
 def highlight(text: str, keyword: str, window: int = 60) -> str:
@@ -32,7 +32,7 @@ def highlight(text: str, keyword: str, window: int = 60) -> str:
     return pattern.sub(lambda m: f"<mark>{m.group(0)}</mark>", snippet)
 
 
-def search_sections(platform_id, keyword, limit=20, scope_path=None):
+def search_sections(platform_id, keyword, limit=20, scope_path=None, lang=None):
     kw = (keyword or "").strip()
     if not kw:
         return []
@@ -41,28 +41,63 @@ def search_sections(platform_id, keyword, limit=20, scope_path=None):
     if scope_path:
         qs = qs.filter(path__startswith=scope_path)
 
-    qs = (
-        qs.filter(Q(title__icontains=kw) | Q(content_markdown__icontains=kw))
-        .annotate(
-            score=RawSQL(
-                "GREATEST(similarity(title, %s), similarity(content_markdown, %s))",
-                [kw, kw],
+    # 如果指定了語言且不是預設語言，搜索翻譯內容
+    if lang:
+        from .models import Platform
+        platform = Platform.objects.filter(pk=platform_id).first()
+        if platform and lang != platform.default_language:
+            # 找出包含關鍵字的翻譯對應的 section ID
+            translation_section_ids = SectionTranslation.objects.filter(
+                section__platform_id=platform_id,
+                language_code=lang,
+            ).filter(
+                Q(title__icontains=kw) | Q(content_markdown__icontains=kw)
+            ).values_list('section_id', flat=True)
+            
+            # 合併原始內容和翻譯內容的搜索結果
+            qs = qs.filter(
+                Q(title__icontains=kw) | 
+                Q(content_markdown__icontains=kw) |
+                Q(pk__in=translation_section_ids)
             )
+        else:
+            qs = qs.filter(Q(title__icontains=kw) | Q(content_markdown__icontains=kw))
+    else:
+        qs = qs.filter(Q(title__icontains=kw) | Q(content_markdown__icontains=kw))
+
+    qs = qs.annotate(
+        score=RawSQL(
+            "GREATEST(similarity(title, %s), similarity(content_markdown, %s))",
+            [kw, kw],
         )
-        .order_by("-score", "depth", "sort_order")
-    )[:limit]
+    ).order_by("-score", "depth", "sort_order")[:limit]
+
+    # 預加載翻譯
+    translations_map = {}
+    if lang:
+        section_ids = [s.id for s in qs]
+        translations = SectionTranslation.objects.filter(
+            section_id__in=section_ids,
+            language_code=lang,
+        )
+        for t in translations:
+            translations_map[t.section_id] = t
 
     results = []
     for s in qs:
-        content = s.content_markdown or ""
+        # 使用翻譯的標題和內容（如果有）
+        trans = translations_map.get(s.id)
+        display_title = trans.title if trans and trans.title else s.title
+        content = trans.content_markdown if trans and trans.content_markdown else (s.content_markdown or "")
+        
         if kw.lower() in content.lower():
             snippet = highlight(content, kw)
         else:
-            snippet = highlight(s.title, kw)
+            snippet = highlight(display_title, kw)
         results.append(
             {
                 "id": s.id,
-                "title": s.title,
+                "title": display_title,
                 "score": round(float(s.score or 0), 3),
                 "snippet": snippet,
             }

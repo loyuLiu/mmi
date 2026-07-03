@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import IsEditor
-from apps.manuals.models import Section
+from apps.manuals.models import PlatformTranslation, Section
 from apps.manuals.search import search_sections
 from apps.manuals.tree_utils import build_section_subtree, build_section_tree
 
@@ -92,6 +92,12 @@ class ShareMetaView(APIView):
         link = get_object_or_404(ShareLink, token=token)
 
         logo = link.platform.logo
+        
+        # 獲取平臺翻譯
+        platform_translations = PlatformTranslation.objects.filter(
+            platform=link.platform
+        ).values('language_code', 'title', 'description')
+        
         body = {
             "token": link.token,
             "title": link.title or link.platform.title,
@@ -105,6 +111,9 @@ class ShareMetaView(APIView):
             "expires_at": link.expires_at,
             "changelog_count": link.platform.changelogs.count(),
             "customer_support_count": link.platform.customer_supports.count(),
+            "languages": link.platform.languages or ["zh-hant"],
+            "default_language": link.platform.default_language or "zh-hant",
+            "translations": list(platform_translations),
         }
 
         # 不可用狀態優先判斷
@@ -157,10 +166,11 @@ class ShareTreeView(APIView):
         ok, err = _authorize_share(link, request, require_password=True)
         if not ok:
             return err
+        lang = request.query_params.get("lang")
         if link.section_id:
-            tree = build_section_subtree(link.section)
+            tree = build_section_subtree(link.section, lang=lang)
         else:
-            tree = build_section_tree(link.platform)
+            tree = build_section_tree(link.platform, lang=lang)
         return Response({"scope_section_id": link.section_id, "tree": tree})
 
 
@@ -181,12 +191,18 @@ class ShareSectionView(APIView):
         # 範圍校驗：若限定章節，該節須為範圍節點本身或其後代
         if link.section_id and not section.path.startswith(link.section.path):
             return Response({"detail": "此章節不在分享範圍內。"}, status=status.HTTP_403_FORBIDDEN)
+        
+        # 獲取翻譯
+        from apps.manuals.serializers import SectionTranslationSerializer
+        translations = section.translations.all()
+        
         return Response({
             "id": section.pk,
             "title": section.title,
             "content_html": section.content_html,
             "content_markdown": section.content_markdown,
             "depth": section.depth,
+            "translations": SectionTranslationSerializer(translations, many=True).data,
         })
 
 
@@ -201,8 +217,9 @@ class ShareSearchView(APIView):
         if not ok:
             return err
         q = request.query_params.get("q", "").strip()
+        lang = request.query_params.get("lang")
         scope_path = link.section.path if link.section_id else None
-        results = search_sections(link.platform_id, q, scope_path=scope_path) if q else []
+        results = search_sections(link.platform_id, q, scope_path=scope_path, lang=lang) if q else []
         return Response({"query": q, "results": results})
 
 
@@ -218,8 +235,9 @@ class ShareChangelogView(APIView):
             return err
         from apps.manuals.models import Changelog
         from apps.manuals.serializers import ChangelogSerializer
+        lang = request.query_params.get("lang")
         changelogs = Changelog.objects.filter(platform=link.platform).select_related("created_by")
-        return Response(ChangelogSerializer(changelogs, many=True, context={"request": request}).data)
+        return Response(ChangelogSerializer(changelogs, many=True, context={"request": request, "lang": lang}).data)
 
 
 class ShareCustomerSupportView(APIView):
@@ -234,5 +252,6 @@ class ShareCustomerSupportView(APIView):
             return err
         from apps.manuals.models import CustomerSupport
         from apps.manuals.serializers import CustomerSupportSerializer
+        lang = request.query_params.get("lang")
         supports = CustomerSupport.objects.filter(platform=link.platform).select_related("created_by")
-        return Response(CustomerSupportSerializer(supports, many=True, context={"request": request}).data)
+        return Response(CustomerSupportSerializer(supports, many=True, context={"request": request, "lang": lang}).data)

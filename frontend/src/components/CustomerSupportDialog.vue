@@ -4,6 +4,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { createCustomerSupport, deleteCustomerSupport, listCustomerSupports, updateCustomerSupport } from '@/api/manuals'
 import { uploadMedia } from '@/api/media'
 import MediaPicker from '@/components/MediaPicker.vue'
+import CustomerSupportTranslationDialog from './CustomerSupportTranslationDialog.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -22,6 +23,7 @@ const dialog = reactive({
   visible: false, isEdit: false, id: null, submitting: false,
   form: { contact_name: '', phone: '', email: '', wechat_id: '', wechat_qrcode: '', wechat_qrcode_url: '' },
 })
+const translationDialog = reactive({ visible: false, customerSupport: null })
 
 const mediaPickerVisible = ref(false)
 
@@ -57,6 +59,11 @@ function openEdit(row) {
     wechat_qrcode_url: row.wechat_qrcode_url || '',
   }
   dialog.visible = true
+}
+
+function openTranslation(row) {
+  translationDialog.customerSupport = row
+  translationDialog.visible = true
 }
 
 function onPickQrcode(m) {
@@ -148,9 +155,10 @@ async function remove(row) {
           <span v-else class="muted">—</span>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="140" fixed="right">
+      <el-table-column label="操作" width="200" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="openEdit(row)">編輯</el-button>
+          <el-button link type="primary" @click="openTranslation(row)">翻譯</el-button>
           <el-button link type="danger" @click="remove(row)">刪除</el-button>
         </template>
       </el-table-column>
@@ -197,6 +205,13 @@ async function remove(row) {
 
       <MediaPicker v-model="mediaPickerVisible" title="選擇二維碼圖片" @select="onPickQrcode" />
     </el-dialog>
+
+    <!-- 翻譯 -->
+    <CustomerSupportTranslationDialog
+      v-model="translationDialog.visible"
+      :customer-support="translationDialog.customerSupport"
+      :platform-languages="platform?.languages || []"
+    />
   </el-dialog>
 </template>
 

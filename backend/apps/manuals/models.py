@@ -3,6 +3,15 @@ from django.db import models
 from django.utils.text import slugify
 from treebeard.mp_tree import MP_Node
 
+LANGUAGE_CHOICES = [
+    ("zh-hant", "繁體中文"),
+    ("zh-hans", "简体中文"),
+    ("en", "English"),
+    ("pt", "Português"),
+]
+
+LANGUAGE_LABELS = dict(LANGUAGE_CHOICES)
+
 
 class Platform(models.Model):
     """平臺文檔：一個獨立的文檔集合（例：ERP 系統文檔）。"""
@@ -14,6 +23,12 @@ class Platform(models.Model):
     description = models.TextField("説明", blank=True, default="")
     sort_order = models.IntegerField("排序", default=0)
     is_published = models.BooleanField("已發佈", default=True)
+    # 支持的語言列表，例如 ["zh-hant", "zh-hans", "en", "pt"]
+    languages = models.JSONField("支持語言", default=list, blank=True)
+    default_language = models.CharField(
+        "預設語言", max_length=10, default="zh-hant",
+        choices=LANGUAGE_CHOICES,
+    )
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
@@ -81,6 +96,71 @@ class Section(MP_Node):
         return self.title
 
 
+class SectionTranslation(models.Model):
+    """章節翻譯：存儲章節的多語言翻譯內容。"""
+
+    section = models.ForeignKey(
+        Section, on_delete=models.CASCADE, related_name="translations",
+        verbose_name="所屬章節",
+    )
+    language_code = models.CharField(
+        "語言代碼", max_length=10, choices=LANGUAGE_CHOICES,
+    )
+    title = models.CharField("翻譯標題", max_length=200, blank=True, default="")
+    content_html = models.TextField("翻譯正文 HTML", blank=True, default="")
+    content_markdown = models.TextField("翻譯正文 Markdown", blank=True, default="")
+
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="updated_translations",
+        verbose_name="最後編輯者",
+    )
+    created_at = models.DateTimeField("建立時間", auto_now_add=True)
+    updated_at = models.DateTimeField("更新時間", auto_now=True)
+
+    class Meta:
+        verbose_name = "章節翻譯"
+        verbose_name_plural = "章節翻譯"
+        unique_together = (("section", "language_code"),)
+        ordering = ["language_code"]
+
+    def __str__(self):
+        lang = LANGUAGE_LABELS.get(self.language_code, self.language_code)
+        return f"{self.section.title} [{lang}]"
+
+
+class PlatformTranslation(models.Model):
+    """平臺文檔翻譯：存儲平臺文檔標題和說明的多語言翻譯。"""
+
+    platform = models.ForeignKey(
+        Platform, on_delete=models.CASCADE, related_name="translations",
+        verbose_name="所屬文檔",
+    )
+    language_code = models.CharField(
+        "語言代碼", max_length=10, choices=LANGUAGE_CHOICES,
+    )
+    title = models.CharField("翻譯標題", max_length=200, blank=True, default="")
+    description = models.TextField("翻譯說明", blank=True, default="")
+
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="updated_platform_translations",
+        verbose_name="最後編輯者",
+    )
+    created_at = models.DateTimeField("建立時間", auto_now_add=True)
+    updated_at = models.DateTimeField("更新時間", auto_now=True)
+
+    class Meta:
+        verbose_name = "文檔翻譯"
+        verbose_name_plural = "文檔翻譯"
+        unique_together = (("platform", "language_code"),)
+        ordering = ["language_code"]
+
+    def __str__(self):
+        lang = LANGUAGE_LABELS.get(self.language_code, self.language_code)
+        return f"{self.platform.title} [{lang}]"
+
+
 class UserPlatformAccess(models.Model):
     """使用者 ↔ 平臺文檔 的授權關係（細粒度訪問控制）。"""
 
@@ -131,6 +211,38 @@ class Changelog(models.Model):
         return f"{self.platform.title} - {self.title}"
 
 
+class ChangelogTranslation(models.Model):
+    """更新日志翻譯：存儲更新日志的多語言翻譯內容。"""
+
+    changelog = models.ForeignKey(
+        Changelog, on_delete=models.CASCADE, related_name="translations",
+        verbose_name="所屬更新日志",
+    )
+    language_code = models.CharField(
+        "語言代碼", max_length=10, choices=LANGUAGE_CHOICES,
+    )
+    title = models.CharField("翻譯標題", max_length=200, blank=True, default="")
+    content = models.TextField("翻譯內容", blank=True, default="")
+
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="updated_changelog_translations",
+        verbose_name="最後編輯者",
+    )
+    created_at = models.DateTimeField("建立時間", auto_now_add=True)
+    updated_at = models.DateTimeField("更新時間", auto_now=True)
+
+    class Meta:
+        verbose_name = "更新日志翻譯"
+        verbose_name_plural = "更新日志翻譯"
+        unique_together = (("changelog", "language_code"),)
+        ordering = ["language_code"]
+
+    def __str__(self):
+        lang = LANGUAGE_LABELS.get(self.language_code, self.language_code)
+        return f"{self.changelog.title} [{lang}]"
+
+
 class CustomerSupport(models.Model):
     """客服支援：記錄文檔的客服聯絡資訊。"""
 
@@ -158,3 +270,34 @@ class CustomerSupport(models.Model):
 
     def __str__(self):
         return f"{self.platform.title} - {self.contact_name}"
+
+
+class CustomerSupportTranslation(models.Model):
+    """客服支援翻譯：存儲客服支援的多語言翻譯內容。"""
+
+    customer_support = models.ForeignKey(
+        CustomerSupport, on_delete=models.CASCADE, related_name="translations",
+        verbose_name="所屬客服支援",
+    )
+    language_code = models.CharField(
+        "語言代碼", max_length=10, choices=LANGUAGE_CHOICES,
+    )
+    contact_name = models.CharField("翻譯聯絡人", max_length=100, blank=True, default="")
+
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name="updated_customer_support_translations",
+        verbose_name="最後編輯者",
+    )
+    created_at = models.DateTimeField("建立時間", auto_now_add=True)
+    updated_at = models.DateTimeField("更新時間", auto_now=True)
+
+    class Meta:
+        verbose_name = "客服支援翻譯"
+        verbose_name_plural = "客服支援翻譯"
+        unique_together = (("customer_support", "language_code"),)
+        ordering = ["language_code"]
+
+    def __str__(self):
+        lang = LANGUAGE_LABELS.get(self.language_code, self.language_code)
+        return f"{self.customer_support.contact_name} [{lang}]"

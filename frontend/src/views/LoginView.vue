@@ -49,7 +49,7 @@ async function onSubmit() {
         <el-form-item label="帳號">
           <el-input
             v-model="form.username"
-            placeholder="請輸入帳號"
+            placeholder="用戶名或郵箱"
             size="large"
             @keyup.enter="onSubmit"
           />

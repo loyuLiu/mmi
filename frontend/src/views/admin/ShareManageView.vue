@@ -29,7 +29,7 @@ const dialog = reactive({
 })
 
 function fullUrl(token) {
-  return `${window.location.origin}/share/${token}/`
+  return `${window.location.origin}/help/${token}/`
 }
 
 async function copyLink(token) {
@@ -39,6 +39,15 @@ async function copyLink(token) {
     ElMessage.success('已複製分享鏈接')
   } catch {
     ElMessage.info(url)
+  }
+}
+
+async function copyPassword(pwd) {
+  try {
+    await navigator.clipboard.writeText(pwd)
+    ElMessage.success('已複製密碼')
+  } catch {
+    ElMessage.info(pwd)
   }
 }
 
@@ -167,7 +176,7 @@ const totalViews = computed(() => list.value.reduce((s, r) => s + (r.view_count 
 <template>
   <div class="sm">
     <div class="bar">
-      <h2>分享鏈接管理</h2>
+      <h2>發佈鏈接管理</h2>
       <div class="actions">
         <el-select v-model="filterPlatform" placeholder="全部文檔" clearable style="width:180px" @change="load">
           <el-option v-for="p in platforms" :key="p.id" :label="p.title" :value="p.id" />
@@ -195,10 +204,15 @@ const totalViews = computed(() => list.value.reduce((s, r) => s + (r.view_count 
       <el-table-column label="保護" width="180">
         <template #default="{ row }">
           <el-tag v-if="row.has_password" size="small" type="warning">密碼</el-tag>
-          <span v-if="row.has_password && row.password_plain" class="pwd-display">{{ row.password_plain }}</span>
           <el-tag v-if="row.expires_at" size="small" type="warning" style="margin-left:4px">過期</el-tag>
           <el-tag v-if="row.max_views" size="small" type="warning" style="margin-left:4px">限次</el-tag>
           <span v-if="!row.has_password && !row.expires_at && !row.max_views" class="muted">公開</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="密碼" width="120">
+        <template #default="{ row }">
+          <span v-if="row.password_plain" class="pwd-display pwd-blur" :title="點擊複製" @click="copyPassword(row.password_plain)">{{ row.password_plain }}</span>
+          <span v-else class="muted">無</span>
         </template>
       </el-table-column>
       <el-table-column label="狀態" width="90">
@@ -211,8 +225,19 @@ const totalViews = computed(() => list.value.reduce((s, r) => s + (r.view_count 
       <el-table-column label="訪問" width="110">
         <template #default="{ row }">{{ row.view_count }}{{ row.max_views ? ' / ' + row.max_views : '' }} 次</template>
       </el-table-column>
+      <el-table-column label="過期時間" width="150">
+        <template #default="{ row }">
+          <span v-if="row.expires_at">{{ row.expires_at.slice(0, 16).replace('T', ' ') }}</span>
+          <span v-else class="muted">永久</span>
+        </template>
+      </el-table-column>
       <el-table-column prop="created_at" label="建立時間" min-width="150">
         <template #default="{ row }">{{ row.created_at?.slice(0, 16).replace('T', ' ') }}</template>
+      </el-table-column>
+      <el-table-column label="發佈鏈接" min-width="220">
+        <template #default="{ row }">
+          <a :href="fullUrl(row.token)" target="_blank" class="link-text">{{ fullUrl(row.token) }}</a>
+        </template>
       </el-table-column>
       <el-table-column label="操作" width="260" fixed="right">
         <template #default="{ row }">
@@ -300,7 +325,11 @@ const totalViews = computed(() => list.value.reduce((s, r) => s + (r.view_count 
 .actions { display:flex; gap:8px; flex-wrap:wrap; }
 .muted { color:#86909c; font-size:12px; }
 .pwd-display { font-size:12px; color:#4e5969; margin-left:4px; font-family:monospace; }
+.pwd-blur { filter: blur(4px); cursor: pointer; transition: filter 0.2s; }
+.pwd-blur:hover { filter: none; }
 .row-logo { width:40px; height:40px; object-fit:contain; border-radius:6px; border:1px solid #f0f0f0; padding:2px; }
 .pwd { display:flex; align-items:center; gap:10px; width:100%; flex-wrap:wrap; }
 .pwd :deep(.el-input) { flex:1; min-width:200px; }
+.link-text { color:#165dff; text-decoration:none; font-size:12px; word-break:break-all; }
+.link-text:hover { text-decoration:underline; }
 </style>

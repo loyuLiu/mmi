@@ -8,18 +8,26 @@ from rest_framework.response import Response
 from apps.accounts.models import User
 from apps.accounts.permissions import IsEditor, IsSuperAdmin
 
-from .models import Platform, Section, UserPlatformAccess, Changelog, CustomerSupport
+from .models import (
+    Platform, PlatformTranslation, Section, SectionTranslation,
+    UserPlatformAccess, Changelog, ChangelogTranslation,
+    CustomerSupport, CustomerSupportTranslation
+)
 from .permissions import CanEditPlatform, get_user_platforms
 from .search import search_sections
 from .serializers import (
     AccessBulkSerializer,
     AccessGrantSerializer,
     ChangelogSerializer,
+    ChangelogTranslationSerializer,
     CustomerSupportSerializer,
+    CustomerSupportTranslationSerializer,
     MoveSectionSerializer,
     PlatformSerializer,
+    PlatformTranslationSerializer,
     ReorderSerializer,
     SectionDetailSerializer,
+    SectionTranslationSerializer,
 )
 from .tree_utils import build_section_tree
 
@@ -62,16 +70,22 @@ class PlatformViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["get"])
     def tree(self, request, pk=None):
-        """取得該文檔的章節目錄樹（嵌套結構，不含正文）。"""
+        """取得該文檔的章節目錄樹（嵌套結構，不含正文）。
+        
+        Query params:
+            lang: 語言代碼（如 'en', 'zh-hans'），如果提供則返回該語言的翻譯標題
+        """
         platform = self.get_object()
-        return Response(build_section_tree(platform))
+        lang = request.query_params.get("lang")
+        return Response(build_section_tree(platform, lang=lang))
 
     @action(detail=True, methods=["get"])
     def search(self, request, pk=None):
         """文檔內關鍵字搜索（讀者僅能搜索有權限的文檔）。"""
         platform = self.get_object()
         q = request.query_params.get("q", "").strip()
-        results = search_sections(platform.pk, q) if q else []
+        lang = request.query_params.get("lang")
+        results = search_sections(platform.pk, q, lang=lang) if q else []
         return Response({"query": q, "results": results})
 
     @action(detail=True, methods=["post"])
@@ -173,6 +187,11 @@ class SectionViewSet(viewsets.ModelViewSet):
         user = self.request.user
         accessible = get_user_platforms(user)
         return Section.objects.select_related("platform").filter(platform__in=accessible)
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["lang"] = self.request.query_params.get("lang")
+        return context
 
     def get_permissions(self):
         if self.action in {"create", "update", "partial_update", "destroy", "move"}:
@@ -292,6 +311,11 @@ class ChangelogViewSet(viewsets.ModelViewSet):
         accessible = get_user_platforms(user)
         return Changelog.objects.filter(platform__in=accessible).select_related("platform", "created_by")
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["lang"] = self.request.query_params.get("lang")
+        return context
+
     def get_permissions(self):
         if self.action in ("create", "update", "partial_update", "destroy"):
             return [IsEditor()]
@@ -319,6 +343,11 @@ class CustomerSupportViewSet(viewsets.ModelViewSet):
         accessible = get_user_platforms(user)
         return CustomerSupport.objects.filter(platform__in=accessible).select_related("platform", "created_by")
 
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["lang"] = self.request.query_params.get("lang")
+        return context
+
     def get_permissions(self):
         if self.action in ("create", "update", "partial_update", "destroy"):
             return [IsEditor()]
@@ -326,3 +355,143 @@ class CustomerSupportViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
+
+
+class PlatformTranslationViewSet(viewsets.ModelViewSet):
+    """平臺文檔翻譯 CRUD。
+
+    - 讀取：僅見有權限的文檔之翻譯。
+    - 寫入：僅編輯及以上。
+    """
+
+    serializer_class = PlatformTranslationSerializer
+    permission_classes = [IsAuthenticated]
+    filterset_fields = ["platform", "language_code"]
+
+    def get_queryset(self):
+        user = self.request.user
+        accessible = get_user_platforms(user)
+        return PlatformTranslation.objects.filter(
+            platform__in=accessible
+        ).select_related("platform", "updated_by")
+
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [IsEditor()]
+        return [IsAuthenticated()]
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["request"] = self.request
+        return context
+
+    def perform_create(self, serializer):
+        serializer.save(updated_by=self.request.user)
+
+    def perform_update(self, serializer):
+        serializer.save(updated_by=self.request.user)
+
+
+class ChangelogTranslationViewSet(viewsets.ModelViewSet):
+    """更新日志翻譯 CRUD。
+
+    - 讀取：僅見有權限的文檔之更新日志翻譯。
+    - 寫入：僅編輯及以上。
+    """
+
+    serializer_class = ChangelogTranslationSerializer
+    permission_classes = [IsAuthenticated]
+    filterset_fields = ["changelog", "language_code"]
+
+    def get_queryset(self):
+        user = self.request.user
+        accessible = get_user_platforms(user)
+        return ChangelogTranslation.objects.filter(
+            changelog__platform__in=accessible
+        ).select_related("changelog", "updated_by")
+
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [IsEditor()]
+        return [IsAuthenticated()]
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["request"] = self.request
+        return context
+
+    def perform_create(self, serializer):
+        serializer.save(updated_by=self.request.user)
+
+    def perform_update(self, serializer):
+        serializer.save(updated_by=self.request.user)
+
+
+class CustomerSupportTranslationViewSet(viewsets.ModelViewSet):
+    """客服支援翻譯 CRUD。
+
+    - 讀取：僅見有權限的文檔之客服支援翻譯。
+    - 寫入：僅編輯及以上。
+    """
+
+    serializer_class = CustomerSupportTranslationSerializer
+    permission_classes = [IsAuthenticated]
+    filterset_fields = ["customer_support", "language_code"]
+
+    def get_queryset(self):
+        user = self.request.user
+        accessible = get_user_platforms(user)
+        return CustomerSupportTranslation.objects.filter(
+            customer_support__platform__in=accessible
+        ).select_related("customer_support", "updated_by")
+
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [IsEditor()]
+        return [IsAuthenticated()]
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["request"] = self.request
+        return context
+
+    def perform_create(self, serializer):
+        serializer.save(updated_by=self.request.user)
+
+    def perform_update(self, serializer):
+        serializer.save(updated_by=self.request.user)
+
+
+class SectionTranslationViewSet(viewsets.ModelViewSet):
+    """章節翻譯 CRUD。
+
+    - 讀取：僅見有權限的文檔之章節翻譯。
+    - 寫入：僅編輯及以上。
+    """
+
+    serializer_class = SectionTranslationSerializer
+    permission_classes = [IsAuthenticated]
+    filterset_fields = ["section", "language_code"]
+
+    def get_queryset(self):
+        user = self.request.user
+        accessible = get_user_platforms(user)
+        return SectionTranslation.objects.filter(
+            section__platform__in=accessible
+        ).select_related("section", "updated_by")
+
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [IsEditor()]
+        return [IsAuthenticated()]
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["request"] = self.request
+        return context
+
+    def perform_create(self, serializer):
+        serializer.save(updated_by=self.request.user)
+
+    def perform_update(self, serializer):
+        serializer.save(updated_by=self.request.user)

@@ -48,7 +48,7 @@ function openCreate() {
 
 function openEdit(row) {
   dialog.isEdit = true
-  dialog.form = { ...row, password: '' }
+  dialog.form = { ...row, password: '', role: row.is_super_admin ? 'super_admin' : row.role }
   dialog.visible = true
 }
 
