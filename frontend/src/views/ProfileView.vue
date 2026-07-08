@@ -1,11 +1,13 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { uploadMedia } from '@/api/media'
 import api from '@/api/index'
 
+const { t } = useI18n()
 const auth = useAuthStore()
 const loading = ref(false)
 const saving = ref(false)
@@ -41,7 +43,6 @@ async function load() {
     form.role_display = data.role_display || ''
     form.date_joined = data.date_joined?.slice(0, 16).replace('T', ' ') || ''
     
-    // 如果 avatar 存在但 avatar_url 為空，構建 URL
     if (form.avatar && !form.avatar_url) {
       const base = import.meta.env.VITE_API_BASE?.replace(/\/api$/, '') || ''
       form.avatar_url = `${base}/media/${form.avatar}`
@@ -60,7 +61,7 @@ async function onUploadAvatar(file) {
     const m = await uploadMedia(fd)
     form.avatar = m.path
     form.avatar_url = m.url
-    ElMessage.success(`已上傳：${m.original_name}`)
+    ElMessage.success(t('profile.uploaded', { name: m.original_name }))
   } catch (e) { /* 攔截器已提示 */ }
   return false
 }
@@ -80,20 +81,20 @@ async function saveProfile() {
       remark: form.remark,
     })
     await auth.fetchMe()
-    ElMessage.success('個人資料已更新')
+    ElMessage.success(t('profile.profileUpdated'))
   } finally {
     saving.value = false
   }
 }
 
 async function changePassword() {
-  if (!passwordForm.old_password) return ElMessage.warning('請輸入原密碼')
-  if (!passwordForm.new_password) return ElMessage.warning('請輸入新密碼')
+  if (!passwordForm.old_password) return ElMessage.warning(t('profile.inputOldPassword'))
+  if (!passwordForm.new_password) return ElMessage.warning(t('profile.inputNewPassword'))
   if (passwordForm.new_password !== passwordForm.confirm_password) {
-    return ElMessage.warning('兩次輸入的密碼不一致')
+    return ElMessage.warning(t('profile.passwordMismatch'))
   }
   if (passwordForm.new_password.length < 6) {
-    return ElMessage.warning('密碼長度至少 6 位')
+    return ElMessage.warning(t('profile.passwordTooShort'))
   }
 
   changingPassword.value = true
@@ -102,7 +103,7 @@ async function changePassword() {
       old_password: passwordForm.old_password,
       new_password: passwordForm.new_password,
     })
-    ElMessage.success('密碼已更新，請使用新密碼重新登入')
+    ElMessage.success(t('profile.passwordUpdated'))
     passwordForm.old_password = ''
     passwordForm.new_password = ''
     passwordForm.confirm_password = ''
@@ -116,14 +117,14 @@ onMounted(load)
 
 <template>
   <div class="profile" v-loading="loading">
-    <h2>個人資料</h2>
+    <h2>{{ t('profile.title') }}</h2>
 
     <el-card class="section">
       <template #header>
-        <span>基本資訊</span>
+        <span>{{ t('profile.basicInfo') }}</span>
       </template>
       <el-form label-width="100px" class="form">
-        <el-form-item label="頭像">
+        <el-form-item :label="t('profile.avatar')">
           <div class="avatar-field">
             <div class="avatar-preview">
               <el-avatar v-if="form.avatar_url" :size="64" :src="form.avatar_url" />
@@ -131,52 +132,52 @@ onMounted(load)
             </div>
             <div class="avatar-ops">
               <el-upload :show-file-list="false" :before-upload="onUploadAvatar" accept="image/*">
-                <el-button size="small" :icon="UploadFilled">上傳頭像</el-button>
+                <el-button size="small" :icon="UploadFilled">{{ t('profile.uploadAvatar') }}</el-button>
               </el-upload>
-              <el-button v-if="form.avatar_url" size="small" link type="danger" @click="clearAvatar">清除</el-button>
+              <el-button v-if="form.avatar_url" size="small" link type="danger" @click="clearAvatar">{{ t('profile.clear') }}</el-button>
             </div>
           </div>
         </el-form-item>
-        <el-form-item label="用戶名">
+        <el-form-item :label="t('profile.username')">
           <el-input :model-value="form.username" disabled />
         </el-form-item>
-        <el-form-item label="角色">
+        <el-form-item :label="t('profile.role')">
           <el-input :model-value="form.role_display" disabled />
         </el-form-item>
-        <el-form-item label="註冊時間">
+        <el-form-item :label="t('profile.registeredAt')">
           <el-input :model-value="form.date_joined" disabled />
         </el-form-item>
-        <el-form-item label="郵箱">
-          <el-input v-model="form.email" placeholder="用於登入和接收通知" />
+        <el-form-item :label="t('profile.email')">
+          <el-input v-model="form.email" :placeholder="t('profile.emailPlaceholder')" />
         </el-form-item>
-        <el-form-item label="電話">
-          <el-input v-model="form.phone" placeholder="選填" />
+        <el-form-item :label="t('profile.phone')">
+          <el-input v-model="form.phone" :placeholder="t('profile.phonePlaceholder')" />
         </el-form-item>
-        <el-form-item label="備註">
-          <el-input v-model="form.remark" type="textarea" :rows="3" placeholder="選填" />
+        <el-form-item :label="t('profile.remark')">
+          <el-input v-model="form.remark" type="textarea" :rows="3" :placeholder="t('profile.remarkPlaceholder')" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="saving" @click="saveProfile">儲存</el-button>
+          <el-button type="primary" :loading="saving" @click="saveProfile">{{ t('profile.save') }}</el-button>
         </el-form-item>
       </el-form>
     </el-card>
 
     <el-card class="section">
       <template #header>
-        <span>修改密碼</span>
+        <span>{{ t('profile.changePassword') }}</span>
       </template>
       <el-form label-width="100px" class="form">
-        <el-form-item label="原密碼">
-          <el-input v-model="passwordForm.old_password" type="password" show-password placeholder="請輸入原密碼" />
+        <el-form-item :label="t('profile.oldPassword')">
+          <el-input v-model="passwordForm.old_password" type="password" show-password :placeholder="t('profile.oldPasswordPlaceholder')" />
         </el-form-item>
-        <el-form-item label="新密碼">
-          <el-input v-model="passwordForm.new_password" type="password" show-password placeholder="至少 6 位" />
+        <el-form-item :label="t('profile.newPassword')">
+          <el-input v-model="passwordForm.new_password" type="password" show-password :placeholder="t('profile.newPasswordPlaceholder')" />
         </el-form-item>
-        <el-form-item label="確認密碼">
-          <el-input v-model="passwordForm.confirm_password" type="password" show-password placeholder="再次輸入新密碼" />
+        <el-form-item :label="t('profile.confirmPassword')">
+          <el-input v-model="passwordForm.confirm_password" type="password" show-password :placeholder="t('profile.confirmPasswordPlaceholder')" />
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :loading="changingPassword" @click="changePassword">修改密碼</el-button>
+          <el-button type="primary" :loading="changingPassword" @click="changePassword">{{ t('profile.changePasswordBtn') }}</el-button>
         </el-form-item>
       </el-form>
     </el-card>

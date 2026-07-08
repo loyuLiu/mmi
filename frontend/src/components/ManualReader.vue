@@ -7,7 +7,12 @@ const props = defineProps({
   title: { type: String, default: '' },
   contentHtml: { type: String, default: '' },
   contentMarkdown: { type: String, default: '' },
+  breadcrumb: { type: Array, default: () => [] },
+  prevSection: { type: Object, default: null },
+  nextSection: { type: Object, default: null },
 })
+
+const emit = defineEmits(['navigate'])
 
 const bodyRef = ref(null)
 const headings = ref([])
@@ -82,9 +87,47 @@ function jumpTo(id) {
 <template>
   <div class="mr">
     <div ref="bodyRef" class="mr-content">
+      <!-- 面包屑導航 -->
+      <nav v-if="breadcrumb.length" class="breadcrumb">
+        <span
+          v-for="(item, idx) in breadcrumb"
+          :key="item.id"
+          class="crumb"
+        >
+          <span v-if="idx > 0" class="crumb-sep">›</span>
+          <a
+            v-if="idx < breadcrumb.length - 1"
+            class="crumb-link"
+            @click="emit('navigate', item.id)"
+          >{{ item.title }}</a>
+          <span v-else class="crumb-current">{{ item.title }}</span>
+        </span>
+      </nav>
+
       <h1 v-if="title" class="mr-title">{{ title }}</h1>
       <div v-if="hasContent" class="prose" v-html="renderHtml" />
       <div v-else class="empty">此章節尚無內容</div>
+
+      <!-- 上下章節導航 -->
+      <div class="section-nav">
+        <a
+          v-if="prevSection"
+          class="nav-prev"
+          @click="emit('navigate', prevSection.id)"
+        >
+          <span class="nav-arrow">‹</span>
+          <span class="nav-label">{{ prevSection.title }}</span>
+        </a>
+        <span v-else></span>
+        <a
+          v-if="nextSection"
+          class="nav-next"
+          @click="emit('navigate', nextSection.id)"
+        >
+          <span class="nav-label">{{ nextSection.title }}</span>
+          <span class="nav-arrow">›</span>
+        </a>
+      </div>
     </div>
 
     <aside v-if="headings.length" class="mr-outline">
@@ -132,6 +175,77 @@ function jumpTo(id) {
   color: #86909c;
   padding: 60px 0;
   text-align: center;
+}
+
+/* 面包屑 */
+.breadcrumb {
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: #86909c;
+}
+.crumb { display: inline-flex; align-items: center; }
+.crumb-sep { margin: 0 8px; color: #c0c4cc; }
+.crumb-link {
+  color: #165dff;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.crumb-link:hover { color: #4080ff; text-decoration: underline; }
+.crumb-current { color: #4e5969; font-weight: 500; }
+
+/* 上下章節導航 */
+.section-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid #f0f0f0;
+  gap: 16px;
+}
+.nav-prev,
+.nav-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border: 1px solid #e5e6eb;
+  border-radius: 10px;
+  cursor: pointer;
+  color: #4e5969;
+  font-size: 14px;
+  font-weight: 500;
+  max-width: 45%;
+  transition: all 0.2s;
+  background: #fff;
+}
+.nav-prev:hover,
+.nav-next:hover {
+  border-color: #165dff;
+  color: #165dff;
+  background: #f0f5ff;
+  box-shadow: 0 2px 8px rgba(22, 93, 255, 0.1);
+}
+.nav-arrow {
+  font-size: 20px;
+  color: #86909c;
+  flex-shrink: 0;
+}
+.nav-prev:hover .nav-arrow,
+.nav-next:hover .nav-arrow {
+  color: #165dff;
+}
+.nav-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f2329;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.nav-prev:hover .nav-label,
+.nav-next:hover .nav-label {
+  color: #165dff;
 }
 
 /* 大綱 */

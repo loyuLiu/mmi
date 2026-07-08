@@ -29,6 +29,12 @@ class Platform(models.Model):
         "預設語言", max_length=10, default="zh-hant",
         choices=LANGUAGE_CHOICES,
     )
+    footer_copyright = models.CharField(
+        "頁脚版權", max_length=500, blank=True, default=""
+    )
+    website_url = models.CharField(
+        "官網網址", max_length=500, blank=True, default=""
+    )
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL,

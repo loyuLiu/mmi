@@ -113,6 +113,9 @@ class ShareMetaView(APIView):
             "customer_support_count": link.platform.customer_supports.count(),
             "languages": link.platform.languages or ["zh-hant"],
             "default_language": link.platform.default_language or "zh-hant",
+            "footer_copyright": link.platform.footer_copyright or "",
+            "website_url": link.platform.website_url or "",
+            "favicon_url": request.build_absolute_uri(link.favicon) if link.favicon else "",
             "translations": list(platform_translations),
         }
 

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
 import { getSiteConfig, updateSiteConfig } from '@/api/siteConfig'
@@ -7,15 +8,14 @@ import { uploadMedia } from '@/api/media'
 import { useSiteConfigStore } from '@/stores/siteConfig'
 import MediaPicker from '@/components/MediaPicker.vue'
 
+const { t } = useI18n()
 const siteStore = useSiteConfigStore()
 const loading = ref(false)
 const saving = ref(false)
 
 const form = reactive({ site_name: '', site_title: '', logo: '', favicon: '', footer_copyright: '' })
-// 預覺用（絕對 URL）
 const current = reactive({ logo_url: '', favicon_url: '' })
 
-// 媒體庫選擇器：記錄當前要設定的目標欄位
 const picker = reactive({ visible: false, target: 'logo' })
 
 async function load() {
@@ -57,7 +57,7 @@ async function onUpload(target, file) {
   const fd = new FormData()
   fd.append('file', raw)
   try {
-    const m = await uploadMedia(fd) // 直接存入媒體庫
+    const m = await uploadMedia(fd)
     if (target === 'logo') {
       form.logo = m.path
       current.logo_url = m.url
@@ -65,7 +65,7 @@ async function onUpload(target, file) {
       form.favicon = m.path
       current.favicon_url = m.url
     }
-    ElMessage.success(`已上傳至媒體庫：${m.original_name}`)
+    ElMessage.success(t('siteSettings.uploadedToMedia', { name: m.original_name }))
   } catch (e) {
     /* 攔截器已提示 */
   }
@@ -94,7 +94,7 @@ async function save() {
     })
     await load()
     await siteStore.refresh()
-    ElMessage.success('已儲存')
+    ElMessage.success(t('siteSettings.saved'))
   } finally {
     saving.value = false
   }
@@ -103,73 +103,73 @@ async function save() {
 
 <template>
   <div class="ss" v-loading="loading">
-    <h2>站點設定</h2>
-    <p class="hint">設定整個平臺的 Logo、瀏覽器 Favicon（title icon）與名稱。圖片來自媒體庫。</p>
+    <h2>{{ t('siteSettings.title') }}</h2>
+    <p class="hint">{{ t('siteSettings.hint') }}</p>
 
     <el-form label-width="110px" class="form" @submit.prevent>
-      <el-form-item label="網站名稱">
-        <el-input v-model="form.site_name" placeholder="顯示於頂部與登入頁" />
+      <el-form-item :label="t('siteSettings.siteName')">
+        <el-input v-model="form.site_name" :placeholder="t('siteSettings.siteNamePlaceholder')" />
       </el-form-item>
-      <el-form-item label="瀏覽器標題">
-        <el-input v-model="form.site_title" placeholder="瀏覽器分頁顯示的文字" />
+      <el-form-item :label="t('siteSettings.browserTitle')">
+        <el-input v-model="form.site_title" :placeholder="t('siteSettings.browserTitlePlaceholder')" />
       </el-form-item>
 
-      <el-form-item label="平臺 Logo">
+      <el-form-item :label="t('siteSettings.platformLogo')">
         <div class="field">
           <div class="ops">
-            <el-button @click="openPicker('logo')">從媒體庫選擇</el-button>
+            <el-button @click="openPicker('logo')">{{ t('siteSettings.selectFromMedia') }}</el-button>
             <el-upload
               :show-file-list="false"
               :before-upload="(f) => onUpload('logo', f)"
               accept="image/*"
             >
-              <el-button :icon="UploadFilled">上傳新圖片</el-button>
+              <el-button :icon="UploadFilled">{{ t('siteSettings.uploadNewImage') }}</el-button>
             </el-upload>
-            <el-button v-if="current.logo_url" link type="danger" @click="clearField('logo')">清除</el-button>
+            <el-button v-if="current.logo_url" link type="danger" @click="clearField('logo')">{{ t('siteSettings.clear') }}</el-button>
           </div>
           <div class="preview">
             <img v-if="current.logo_url" :src="current.logo_url" class="pv-logo" />
-            <span v-else class="muted">（未設定，將顯示預設「Loyu」徽章）</span>
+            <span v-else class="muted">{{ t('siteSettings.notSetLogo') }}</span>
           </div>
-          <div v-if="form.logo" class="src">已選擇：{{ form.logo }}</div>
+          <div v-if="form.logo" class="src">{{ t('siteSettings.selected', { path: form.logo }) }}</div>
         </div>
       </el-form-item>
 
-      <el-form-item label="Favicon">
+      <el-form-item :label="t('siteSettings.favicon')">
         <div class="field">
           <div class="ops">
-            <el-button @click="openPicker('favicon')">從媒體庫選擇</el-button>
+            <el-button @click="openPicker('favicon')">{{ t('siteSettings.selectFromMedia') }}</el-button>
             <el-upload
               :show-file-list="false"
               :before-upload="(f) => onUpload('favicon', f)"
               accept="image/*"
             >
-              <el-button :icon="UploadFilled">上傳新圖片</el-button>
+              <el-button :icon="UploadFilled">{{ t('siteSettings.uploadNewImage') }}</el-button>
             </el-upload>
-            <el-button v-if="current.favicon_url" link type="danger" @click="clearField('favicon')">清除</el-button>
+            <el-button v-if="current.favicon_url" link type="danger" @click="clearField('favicon')">{{ t('siteSettings.clear') }}</el-button>
           </div>
           <div class="preview">
             <img v-if="current.favicon_url" :src="current.favicon_url" class="pv-fav" />
-            <span v-else class="muted">（未設定，使用預設）</span>
+            <span v-else class="muted">{{ t('siteSettings.notSetFavicon') }}</span>
           </div>
-          <div v-if="form.favicon" class="src">已選擇：{{ form.favicon }}</div>
-          <div class="tip">建議正方形 PNG/ICO/SVG（如 64×64）</div>
+          <div v-if="form.favicon" class="src">{{ t('siteSettings.selected', { path: form.favicon }) }}</div>
+          <div class="tip">{{ t('siteSettings.faviconTip') }}</div>
         </div>
       </el-form-item>
 
-      <el-form-item label="頁脚版權">
+      <el-form-item :label="t('siteSettings.footerCopyright')">
         <div class="copyright-field">
           <span class="copyright-prefix">© {{ new Date().getFullYear() }} </span>
-          <el-input v-model="form.footer_copyright" placeholder="例如：Loyu. All rights reserved." class="copyright-input" />
+          <el-input v-model="form.footer_copyright" :placeholder="t('siteSettings.copyrightPlaceholder')" class="copyright-input" />
         </div>
       </el-form-item>
 
       <el-form-item>
-        <el-button type="primary" :loading="saving" @click="save">儲存</el-button>
+        <el-button type="primary" :loading="saving" @click="save">{{ t('siteSettings.save') }}</el-button>
       </el-form-item>
     </el-form>
 
-    <MediaPicker v-model="picker.visible" :title="picker.target === 'logo' ? '選擇 Logo' : '選擇 Favicon'" @select="onPick" />
+    <MediaPicker v-model="picker.visible" :title="picker.target === 'logo' ? t('media.selectLogoTitle') : t('media.selectFavicon')" @select="onPick" />
   </div>
 </template>
 

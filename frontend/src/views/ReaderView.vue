@@ -3,12 +3,14 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { getPlatform, getPlatformTree, getSection, listChangelogs, listCustomerSupports, searchPlatform } from '@/api/manuals'
+import { useSiteConfigStore } from '@/stores/siteConfig'
 import SearchBox from '@/components/SearchBox.vue'
 import ManualReader from '@/components/ManualReader.vue'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 
 const route = useRoute()
 const { locale } = useI18n()
+const site = useSiteConfigStore()
 const platformKey = computed(() => route.params.slug)
 
 const platform = ref(null)
@@ -79,6 +81,64 @@ function getTranslatedCustomerSupportName(cs) {
 const isOriginalLang = computed(() => {
   return currentLang.value === (platform.value?.default_language || 'zh-hant')
 })
+
+const footerCopyright = computed(() => {
+  if (platform.value?.footer_copyright) {
+    return platform.value.footer_copyright
+  }
+  return site.footer_copyright || ''
+})
+
+function findPath(nodes, targetId, path = []) {
+  for (const node of nodes) {
+    const currentPath = [...path, { id: node.id, title: node.title }]
+    if (node.id === targetId) return currentPath
+    if (node.children?.length) {
+      const result = findPath(node.children, targetId, currentPath)
+      if (result) return result
+    }
+  }
+  return null
+}
+
+function flattenTree(nodes, result = []) {
+  for (const node of nodes) {
+    result.push({ id: node.id, title: node.title })
+    if (node.children?.length) flattenTree(node.children, result)
+  }
+  return result
+}
+
+const breadcrumb = computed(() => {
+  if (!tree.value.length || !activeId.value) return []
+  return findPath(tree.value, activeId.value) || []
+})
+
+const flatSections = computed(() => flattenTree(tree.value))
+
+const prevSection = computed(() => {
+  const idx = flatSections.value.findIndex(s => s.id === activeId.value)
+  return idx > 0 ? flatSections.value[idx - 1] : null
+})
+
+const nextSection = computed(() => {
+  const idx = flatSections.value.findIndex(s => s.id === activeId.value)
+  return idx >= 0 && idx < flatSections.value.length - 1 ? flatSections.value[idx + 1] : null
+})
+
+function getExpandedKeys(nodes, level = 0, maxLevel = 2) {
+  const keys = []
+  if (level >= maxLevel) return keys
+  for (const node of nodes) {
+    keys.push(node.id)
+    if (node.children?.length) {
+      keys.push(...getExpandedKeys(node.children, level + 1, maxLevel))
+    }
+  }
+  return keys
+}
+
+const expandedKeys = computed(() => getExpandedKeys(tree.value))
 
 async function loadPlatform() {
   platform.value = await getPlatform(platformKey.value)
@@ -172,11 +232,11 @@ onMounted(loadPlatform)
       <aside class="toc" :class="{ open: tocOpen }">
         <div class="toc-head">
           <img v-if="platform?.logo_url" :src="platform.logo_url" class="toc-logo" :alt="translatedPlatformTitle" />
-          <span class="toc-title">{{ translatedPlatformTitle || '載入中…' }}</span>
+          <a v-if="platform?.website_url" :href="platform.website_url" target="_blank" class="toc-title-link">
+            <span class="toc-title">{{ translatedPlatformTitle || '載入中…' }}</span>
+          </a>
+          <span v-else class="toc-title">{{ translatedPlatformTitle || '載入中…' }}</span>
           <el-button class="toc-close" link @click="tocOpen = false">✕</el-button>
-        </div>
-        <div class="toc-search">
-          <SearchBox :search="doSearch" @select="(r) => selectNode(r.id)" />
         </div>
         <div v-loading="loadingTree" class="toc-body">
           <el-tree
@@ -186,6 +246,7 @@ onMounted(loadPlatform)
             :highlight-current="true"
             :current-node-key="activeId"
             :expand-on-click-node="false"
+            :default-expanded-keys="expandedKeys"
             @node-click="(n) => selectNode(n.id)"
           >
             <template #default="{ data: n }">
@@ -200,11 +261,9 @@ onMounted(loadPlatform)
       <!-- 中：正文 -->
       <main class="main">
         <div class="main-head">
-          <LanguageSwitcher
-            :platform-languages="platform?.languages || []"
-            v-model="currentLang"
-            size="small"
-          />
+          <div class="head-search">
+            <SearchBox :search="doSearch" @select="(r) => selectNode(r.id)" />
+          </div>
           <div class="head-actions">
             <el-button
               v-if="platform?.customer_support_count"
@@ -224,6 +283,11 @@ onMounted(loadPlatform)
             >
               📋 {{ $t('share.changelog') }}（{{ platform.changelog_count }}）
             </el-button>
+            <LanguageSwitcher
+              :platform-languages="platform?.languages || []"
+              v-model="currentLang"
+              size="small"
+            />
           </div>
         </div>
         <div v-loading="loadingContent" class="main-scroll">
@@ -232,6 +296,10 @@ onMounted(loadPlatform)
             :title="translatedTitle"
             :content-html="translatedContentHtml"
             :content-markdown="translatedContentMarkdown"
+            :breadcrumb="breadcrumb"
+            :prev-section="prevSection"
+            :next-section="nextSection"
+            @navigate="selectNode"
           />
           <el-empty v-else description="請從左側選擇章節" />
         </div>
@@ -306,6 +374,11 @@ onMounted(loadPlatform)
         </div>
       </div>
     </el-drawer>
+
+    <!-- 頁脚版權 -->
+    <footer v-if="footerCopyright" class="reader-footer">
+      © {{ new Date().getFullYear() }} {{ footerCopyright }}
+    </footer>
   </div>
 </template>
 
@@ -346,12 +419,16 @@ onMounted(loadPlatform)
 .toc-head {
   display: flex; align-items: center; gap: 8px;
   padding: 14px 16px 6px;
+  border-bottom: 1px solid #f0f0f0;
+  margin-bottom: 8px;
 }
 .toc-title { font-weight: 600; }
+.toc-title-link { text-decoration: none; color: inherit; }
+.toc-title-link:hover .toc-title { color: #165dff; }
 .toc-logo { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; flex-shrink: 0; }
 .toc-close { display: none; }
 .toc-search { padding: 0 12px 8px; }
-.toc-body { flex: 1; overflow: auto; padding: 0 8px 12px; }
+.toc-body { flex: 1; overflow: auto; padding: 0 16px 12px 16px; }
 .toc-body :deep(.el-tree-node__label) { color: #1f2329; }
 .tnode { font-size: 14px; }
 
@@ -362,19 +439,27 @@ onMounted(loadPlatform)
   background: #fff;
   border-radius: 8px;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 .main-scroll {
-  height: 100%;
+  flex: 1;
   overflow: auto;
   padding: 28px 32px;
 }
 .main-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 12px 32px 0;
+  padding: 12px 32px;
+  background: #fff;
+  border-bottom: 1px solid #f0f0f0;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
-.head-actions { display: flex; gap: 8px; }
+.head-search { flex: 1; max-width: 400px; margin: 0 auto; }
+.head-actions { display: flex; gap: 8px; margin-left: auto; }
 
 /* 更新日志抽屜 */
 .cl-empty { color: #86909c; text-align: center; padding: 40px 0; }
@@ -391,6 +476,18 @@ onMounted(loadPlatform)
 .cs-info { font-size: 14px; color: #4e5969; margin-top: 4px; }
 .cs-label { color: #86909c; }
 .cs-qrcode { margin-top: 12px; text-align: center; }
+
+/* 頁脚 */
+.reader-footer {
+  text-align: center;
+  padding: 12px 24px;
+  color: #86909c;
+  font-size: 12px;
+  border-top: 1px solid #e5e6eb;
+  background: transparent;
+  border-radius: 8px;
+  margin-top: 8px;
+}
 
 /* 行動端 */
 .toc-mask { display: none; }

@@ -93,6 +93,64 @@ const availableLanguages = computed(() => {
   return meta.value?.languages || ['zh-hant']
 })
 
+const footerCopyright = computed(() => {
+  if (meta.value?.footer_copyright) {
+    return meta.value.footer_copyright
+  }
+  return site.footer_copyright || ''
+})
+
+function findPath(nodes, targetId, path = []) {
+  for (const node of nodes) {
+    const currentPath = [...path, { id: node.id, title: node.title }]
+    if (node.id === targetId) return currentPath
+    if (node.children?.length) {
+      const result = findPath(node.children, targetId, currentPath)
+      if (result) return result
+    }
+  }
+  return null
+}
+
+function flattenTree(nodes, result = []) {
+  for (const node of nodes) {
+    result.push({ id: node.id, title: node.title })
+    if (node.children?.length) flattenTree(node.children, result)
+  }
+  return result
+}
+
+const breadcrumb = computed(() => {
+  if (!tree.value.length || !activeId.value) return []
+  return findPath(tree.value, activeId.value) || []
+})
+
+const flatSections = computed(() => flattenTree(tree.value))
+
+function getExpandedKeys(nodes, level = 0, maxLevel = 2) {
+  const keys = []
+  if (level >= maxLevel) return keys
+  for (const node of nodes) {
+    keys.push(node.id)
+    if (node.children?.length) {
+      keys.push(...getExpandedKeys(node.children, level + 1, maxLevel))
+    }
+  }
+  return keys
+}
+
+const expandedKeys = computed(() => getExpandedKeys(tree.value))
+
+const prevSection = computed(() => {
+  const idx = flatSections.value.findIndex(s => s.id === activeId.value)
+  return idx > 0 ? flatSections.value[idx - 1] : null
+})
+
+const nextSection = computed(() => {
+  const idx = flatSections.value.findIndex(s => s.id === activeId.value)
+  return idx >= 0 && idx < flatSections.value.length - 1 ? flatSections.value[idx + 1] : null
+})
+
 async function boot() {
   phase.value = 'loading'
   try {
@@ -102,9 +160,25 @@ async function boot() {
     } else {
       await enterContent('')
     }
+    applyShareMeta()
   } catch (e) {
     errorMsg.value = e.response?.data?.detail || '分享鏈接不存在或已失效'
     phase.value = 'error'
+  }
+}
+
+function applyShareMeta() {
+  if (meta.value?.title) {
+    document.title = meta.value.title
+  }
+  if (meta.value?.favicon_url) {
+    let link = document.querySelector("link[rel~='icon']")
+    if (!link) {
+      link = document.createElement('link')
+      link.rel = 'icon'
+      document.head.appendChild(link)
+    }
+    link.href = meta.value.favicon_url
   }
 }
 
@@ -196,6 +270,10 @@ watch(currentLang, (newLang) => {
     const pwd = unlockedPassword.value || ''
     loadTree(pwd)
   }
+  if (meta.value?.translations) {
+    const trans = meta.value.translations.find(t => t.language_code === newLang)
+    if (trans?.title) document.title = trans.title
+  }
 })
 
 onMounted(boot)
@@ -231,11 +309,11 @@ onMounted(boot)
       <aside class="toc" :class="{ open: tocOpen }">
         <div class="toc-head">
           <img v-if="meta?.platform_logo_url" :src="meta.platform_logo_url" class="toc-logo" :alt="translatedPlatformTitle" />
-          <span class="toc-title">{{ translatedPlatformTitle }}</span>
+          <a v-if="meta?.website_url" :href="meta.website_url" target="_blank" class="toc-title-link">
+            <span class="toc-title">{{ translatedPlatformTitle }}</span>
+          </a>
+          <span v-else class="toc-title">{{ translatedPlatformTitle }}</span>
           <el-button class="toc-close" link @click="tocOpen = false">✕</el-button>
-        </div>
-        <div class="toc-search">
-          <SearchBox :search="doSearch" @select="(r) => selectNode(r.id)" />
         </div>
         <div v-loading="loadingTree" class="toc-body">
           <el-tree
@@ -244,6 +322,7 @@ onMounted(boot)
             :highlight-current="true"
             :current-node-key="activeId"
             :expand-on-click-node="false"
+            :default-expanded-keys="expandedKeys"
             @node-click="(n) => selectNode(n.id)"
           >
             <template #default="{ data: n }">
@@ -256,11 +335,9 @@ onMounted(boot)
 
       <main class="main">
         <div class="main-head">
-          <LanguageSwitcher
-            :platform-languages="availableLanguages"
-            v-model="currentLang"
-            size="small"
-          />
+          <div class="head-search">
+            <SearchBox :search="doSearch" @select="(r) => selectNode(r.id)" />
+          </div>
           <div class="head-actions">
             <el-button
               v-if="meta?.customer_support_count"
@@ -280,6 +357,11 @@ onMounted(boot)
             >
               📋 {{ $t('share.changelog') }}（{{ meta.changelog_count }}）
             </el-button>
+            <LanguageSwitcher
+              :platform-languages="availableLanguages"
+              v-model="currentLang"
+              size="small"
+            />
           </div>
         </div>
         <div v-loading="loadingContent" class="main-scroll">
@@ -288,6 +370,10 @@ onMounted(boot)
             :title="translatedTitle"
             :content-html="translatedContentHtml"
             :content-markdown="translatedContentMarkdown"
+            :breadcrumb="breadcrumb"
+            :prev-section="prevSection"
+            :next-section="nextSection"
+            @navigate="selectNode"
           />
           <el-empty v-else description="請從左側選擇章節" />
         </div>
@@ -364,9 +450,9 @@ onMounted(boot)
     </el-drawer>
 
     <!-- 頁脚版權 -->
-    <div v-if="site.footer_copyright" class="share-footer">
-      © {{ new Date().getFullYear() }} {{ site.footer_copyright }}
-    </div>
+    <footer v-if="footerCopyright" class="share-footer">
+      © {{ new Date().getFullYear() }} {{ footerCopyright }}
+    </footer>
   </div>
 </template>
 
@@ -391,22 +477,30 @@ onMounted(boot)
   width: 280px; flex-shrink: 0; background: #fff; border-radius: 8px;
   display: flex; flex-direction: column; overflow: hidden;
 }
-.toc-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; }
+.toc-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px 6px; border-bottom: 1px solid #f0f0f0; margin-bottom: 8px; }
 .toc-title { font-weight: 600; flex: 1; }
+.toc-title-link { text-decoration: none; color: inherit; display: flex; flex: 1; }
+.toc-title-link:hover .toc-title { color: #165dff; }
 .toc-logo { width: 28px; height: 28px; object-fit: contain; border-radius: 4px; flex-shrink: 0; }
 .toc-close { display: none; }
 .toc-search { padding: 0 12px 8px; }
-.toc-body { flex: 1; overflow: auto; padding: 0 8px 12px; }
+.toc-body { flex: 1; overflow: auto; padding: 0 16px 12px 16px; }
 .toc-body :deep(.el-tree-node__label) { color: #1f2329; }
-.main { flex: 1; min-width: 0; background: #fff; border-radius: 8px; overflow: hidden; }
+.main { flex: 1; min-width: 0; background: #fff; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
 .main-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 12px 32px 0;
+  padding: 12px 32px;
+  background: #fff;
+  border-bottom: 1px solid #f0f0f0;
+  flex-shrink: 0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
 }
-.head-actions { display: flex; gap: 8px; }
-.main-scroll { height: 100%; overflow: auto; padding: 28px 32px; }
+.head-search { flex: 1; max-width: 400px; margin: 0 auto; }
+.head-actions { display: flex; gap: 8px; margin-left: auto; }
+.main-scroll { flex: 1; overflow: auto; padding: 28px 32px; }
 .muted { color: #c0c4cc; }
 .toc-mask { display: none; }
 
@@ -428,17 +522,14 @@ onMounted(boot)
 
 /* 頁脚 */
 .share-footer {
-  position: fixed;
-  left: 0;
-  bottom: 0;
-  width: 100%;
-  text-align: left;
-  padding: 10px 20px;
+  text-align: center;
+  padding: 12px 24px;
   color: #86909c;
   font-size: 12px;
-  background: rgba(255,255,255,.9);
-  backdrop-filter: blur(4px);
-  z-index: 10;
+  border-top: 1px solid #e5e6eb;
+  background: transparent;
+  border-radius: 8px;
+  margin-top: 8px;
 }
 
 @media (max-width: 900px) {

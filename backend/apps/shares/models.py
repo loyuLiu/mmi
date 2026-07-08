@@ -43,6 +43,7 @@ class ShareLink(models.Model):
     view_count = models.PositiveIntegerField("已訪問次數", default=0)
 
     is_active = models.BooleanField("啟用", default=True)
+    favicon = models.CharField("網站圖標", max_length=500, blank=True, default="")
 
     class Meta:
         verbose_name = "分享鏈接"

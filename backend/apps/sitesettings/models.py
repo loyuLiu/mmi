@@ -9,7 +9,7 @@ class SiteSetting(models.Model):
 
     site_name = models.CharField("網站名稱", max_length=100, default="平臺文檔")
     site_title = models.CharField(
-        "瀏覽器標題", max_length=200, default="eRSManual · 平臺文檔"
+        "瀏覽器標題", max_length=200, default="平臺文檔"
     )
     # logo / favicon：引用「媒體庫」檔案的 URL（相對路徑，如 /media/uploads/...）
     logo = models.CharField("Logo URL", max_length=500, blank=True, default="")

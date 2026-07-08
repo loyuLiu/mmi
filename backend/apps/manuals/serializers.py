@@ -23,7 +23,7 @@ class PlatformSerializer(serializers.ModelSerializer):
         fields = (
             "id", "title", "slug", "logo", "logo_url", "description",
             "sort_order", "is_published",
-            "languages", "default_language",
+            "languages", "default_language", "footer_copyright", "website_url",
             "section_count", "changelog_count", "customer_support_count", "can_edit", "created_by",
             "translations", "created_at", "updated_at",
         )

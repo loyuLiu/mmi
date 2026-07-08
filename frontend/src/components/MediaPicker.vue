@@ -1,11 +1,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { listMedia, fmtSize } from '@/api/media'
+
+const { t } = useI18n()
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  type: { type: String, default: 'image' }, // 'image' | '' (all)
-  title: { type: String, default: '從媒體庫選擇' },
+  type: { type: String, default: 'image' },
+  title: { type: String, default: '' },
 })
 const emit = defineEmits(['update:modelValue', 'select'])
 
@@ -20,6 +23,8 @@ const total = ref(0)
 const page = ref(1)
 const pageSize = 18
 const search = ref('')
+
+const dialogTitle = computed(() => props.title || t('media.pickerTitle'))
 
 async function load() {
   loading.value = true
@@ -52,21 +57,21 @@ function pick(m) {
 </script>
 
 <template>
-  <el-dialog v-model="visible" :title="title" width="780px" top="6vh" append-to-body>
+  <el-dialog v-model="visible" :title="dialogTitle" width="780px" top="6vh" append-to-body>
     <div class="bar">
       <el-input
         v-model="search"
-        placeholder="搜尋檔名"
+        :placeholder="t('media.searchFilename')"
         clearable
         style="width: 220px"
         @clear="() => { page = 1; load() }"
         @keyup.enter="() => { page = 1; load() }"
       />
-      <el-button @click="() => { page = 1; load() }">查詢</el-button>
+      <el-button @click="() => { page = 1; load() }">{{ t('media.query') }}</el-button>
     </div>
 
     <div v-loading="loading" class="grid">
-      <el-empty v-if="!list.length && !loading" description="媒體庫尚無項目" />
+      <el-empty v-if="!list.length && !loading" :description="t('media.mediaEmpty')" />
       <div v-for="m in list" :key="m.id" class="cell" @click="pick(m)">
         <div class="thumb">
           <img v-if="m.type === 'image'" :src="m.url" :alt="m.original_name" />

@@ -1,10 +1,12 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteConfigStore } from '@/stores/siteConfig'
 
+const { t } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
@@ -18,13 +20,13 @@ const loading = ref(false)
 
 async function onSubmit() {
   if (!form.username || !form.password) {
-    ElMessage.warning('請輸入帳號與密碼')
+    ElMessage.warning(t('login.inputCredentials'))
     return
   }
   loading.value = true
   try {
     await auth.login(form.username, form.password)
-    ElMessage.success('登入成功')
+    ElMessage.success(t('login.loginSuccess'))
     const redirect = route.query.redirect || '/'
     router.replace(redirect)
   } catch (e) {
@@ -41,24 +43,24 @@ async function onSubmit() {
       <div class="login-header">
         <img v-if="site.hasLogo" :src="site.logo_url" class="login-logo" alt="logo" />
         <span v-else class="logo">Loyu</span>
-        <h1>{{ site.site_name || '平臺文檔' }}</h1>
-        <p class="subtitle">各平臺操作説明 · 授權訪問</p>
+        <h1>{{ site.site_name || t('common.appName') }}</h1>
+        <p class="subtitle">{{ t('login.subtitle') }}</p>
       </div>
 
       <el-form @submit.prevent="onSubmit" label-position="top">
-        <el-form-item label="帳號">
+        <el-form-item :label="t('login.username')">
           <el-input
             v-model="form.username"
-            placeholder="用戶名或郵箱"
+            :placeholder="t('login.usernamePlaceholder')"
             size="large"
             @keyup.enter="onSubmit"
           />
         </el-form-item>
-        <el-form-item label="密碼">
+        <el-form-item :label="t('login.password')">
           <el-input
             v-model="form.password"
             type="password"
-            placeholder="請輸入密碼"
+            :placeholder="t('login.passwordPlaceholder')"
             size="large"
             show-password
             @keyup.enter="onSubmit"
@@ -71,7 +73,7 @@ async function onSubmit() {
           :loading="loading"
           @click="onSubmit"
         >
-          登入
+          {{ t('login.submit') }}
         </el-button>
       </el-form>
     </el-card>

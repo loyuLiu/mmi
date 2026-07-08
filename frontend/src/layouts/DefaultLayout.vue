@@ -58,7 +58,7 @@ function onLogout() {
     </el-main>
 
     <footer v-if="site.footer_copyright" class="footer">
-      © {{ new Date().getFullYear() }} {{ site.footer_copyright }}
+      {{ t('footer.copyright', { year: new Date().getFullYear(), text: site.footer_copyright }) }}
     </footer>
   </el-container>
 </template>

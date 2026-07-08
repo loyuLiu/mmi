@@ -9,6 +9,8 @@ class ShareLinkReadSerializer(serializers.ModelSerializer):
 
     platform_title = serializers.CharField(source="platform.title", read_only=True)
     platform_logo_url = serializers.SerializerMethodField()
+    platform_website_url = serializers.CharField(source="platform.website_url", read_only=True)
+    favicon_url = serializers.SerializerMethodField()
     scope_display = serializers.CharField(read_only=True)
     has_password = serializers.BooleanField(read_only=True)
     is_expired = serializers.SerializerMethodField()
@@ -18,11 +20,11 @@ class ShareLinkReadSerializer(serializers.ModelSerializer):
         model = ShareLink
         fields = (
             "token", "title",
-            "platform", "platform_title", "platform_logo_url",
+            "platform", "platform_title", "platform_logo_url", "platform_website_url",
             "section", "scope_display",
             "has_password", "password_plain", "is_active",
             "expires_at", "max_views", "view_count",
-            "is_expired", "share_url",
+            "is_expired", "share_url", "favicon", "favicon_url",
             "created_by", "created_at",
         )
         read_only_fields = fields
@@ -34,6 +36,15 @@ class ShareLinkReadSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         try:
             return request.build_absolute_uri(logo) if request else logo
+        except Exception:
+            return ""
+
+    def get_favicon_url(self, obj):
+        if not obj.favicon:
+            return ""
+        request = self.context.get("request")
+        try:
+            return request.build_absolute_uri(obj.favicon) if request else obj.favicon
         except Exception:
             return ""
 
@@ -57,7 +68,7 @@ class ShareLinkWriteSerializer(serializers.ModelSerializer):
         fields = (
             "token", "title",
             "platform", "section",
-            "password",
+            "password", "favicon",
             "is_active", "expires_at", "max_views",
         )
         read_only_fields = ("token",)

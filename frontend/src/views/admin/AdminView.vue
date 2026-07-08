@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
 import { createPlatform, deletePlatform, getAccess, listPlatforms, putAccess, updatePlatform } from '@/api/manuals'
@@ -12,6 +13,7 @@ import ChangelogManageDialog from '@/components/ChangelogManageDialog.vue'
 import CustomerSupportDialog from '@/components/CustomerSupportDialog.vue'
 import PlatformTranslationDialog from '@/components/PlatformTranslationDialog.vue'
 
+const { t } = useI18n()
 const router = useRouter()
 const auth = useAuthStore()
 const loading = ref(false)
@@ -20,21 +22,14 @@ const list = ref([])
 const dialog = ref({ visible: false, isEdit: false, submitting: false, form: {} })
 const logoPickerVisible = ref(false)
 
-// 更新日志管理
 const changelogDialog = ref({ visible: false, platform: null })
-
-// 客服支援管理
 const customerSupportDialog = ref({ visible: false, platform: null })
-
-// 文檔翻譯管理
 const translationDialog = ref({ visible: false, platform: null })
 
-// 授權管理
 const accessDialog = ref({
   visible: false,
   platform: null,
   users: [],
-  // Map: userId -> { granted: bool, can_edit: bool }
   grants: {},
   submitting: false,
 })
@@ -63,6 +58,7 @@ function openCreate() {
       title: '', description: '', is_published: true, sort_order: 0,
       logo: '', logo_url: '',
       languages: ['zh-hant'], default_language: 'zh-hant',
+      footer_copyright: '', website_url: '',
     },
   }
 }
@@ -75,11 +71,12 @@ function openEdit(row) {
       logo: row.logo || '', logo_url: row.logo_url || '',
       languages: row.languages || ['zh-hant'],
       default_language: row.default_language || 'zh-hant',
+      footer_copyright: row.footer_copyright || '',
+      website_url: row.website_url || '',
     },
   }
 }
 
-// Logo：從媒體庫選 / 上傳（入庫）/ 清除
 function onPickLogo(m) {
   dialog.value.form.logo = m.path
   dialog.value.form.logo_url = m.url
@@ -93,7 +90,7 @@ async function onUploadLogo(file) {
     const m = await uploadMedia(fd)
     dialog.value.form.logo = m.path
     dialog.value.form.logo_url = m.url
-    ElMessage.success(`已上傳至媒體庫：${m.original_name}`)
+    ElMessage.success(t('media.uploadedToMedia', { name: m.original_name }))
   } catch (e) { /* 攔截器已提示 */ }
   return false
 }
@@ -104,21 +101,23 @@ function clearLogo() {
 
 async function submit() {
   const f = dialog.value.form
-  if (!f.title) return ElMessage.warning('請輸入標題')
+  if (!f.title) return ElMessage.warning(t('platform.inputTitle'))
   const base = {
     title: f.title, description: f.description, is_published: f.is_published,
     sort_order: f.sort_order, logo: f.logo || '',
     languages: f.languages || ['zh-hant'],
     default_language: f.default_language || 'zh-hant',
+    footer_copyright: f.footer_copyright || '',
+    website_url: f.website_url || '',
   }
   dialog.value.submitting = true
   try {
     if (dialog.value.isEdit) {
       await updatePlatform(f.id, base)
-      ElMessage.success('已更新')
+      ElMessage.success(t('platform.updated'))
     } else {
       const p = await createPlatform(base)
-      ElMessage.success('已建立')
+      ElMessage.success(t('platform.created'))
       router.push({ name: 'manual-editor', params: { slug: p.slug || p.id } })
     }
     dialog.value.visible = false
@@ -129,13 +128,12 @@ async function submit() {
 }
 
 async function remove(row) {
-  await ElMessageBox.confirm(`確定刪除文檔「${row.title}」？所有章節將一併刪除。`, '刪除確認', { type: 'warning' })
+  await ElMessageBox.confirm(t('platform.deleteConfirm', { title: row.title }), t('common.confirm'), { type: 'warning' })
   await deletePlatform(row.id)
-  ElMessage.success('已刪除')
+  ElMessage.success(t('platform.deleted'))
   load()
 }
 
-// ============ 授權管理 ============
 async function openAccess(row) {
   accessDialog.value.platform = row
   accessDialog.value.grants = {}
@@ -172,7 +170,7 @@ async function saveAccess() {
   accessDialog.value.submitting = true
   try {
     await putAccess(accessDialog.value.platform.id, grants)
-    ElMessage.success('授權已更新')
+    ElMessage.success(t('access.updated'))
     accessDialog.value.visible = false
     load()
   } finally {
@@ -180,19 +178,16 @@ async function saveAccess() {
   }
 }
 
-// ============ 更新日志管理 ============
 function openChangelog(row) {
   changelogDialog.value.platform = row
   changelogDialog.value.visible = true
 }
 
-// ============ 客服支援管理 ============
 function openCustomerSupport(row) {
   customerSupportDialog.value.platform = row
   customerSupportDialog.value.visible = true
 }
 
-// ============ 文檔翻譯管理 ============
 function openTranslation(row) {
   translationDialog.value.platform = row
   translationDialog.value.visible = true
@@ -204,71 +199,77 @@ onMounted(load)
 <template>
   <div class="admin">
     <div class="bar">
-      <h2>文檔管理</h2>
-      <el-button type="primary" @click="openCreate">新增平臺文檔</el-button>
+      <h2>{{ t('platform.management') }}</h2>
+      <el-button type="primary" @click="openCreate">{{ t('platform.createPlatform') }}</el-button>
     </div>
 
     <el-table v-loading="loading" :data="list" border stripe>
-      <el-table-column label="Logo" width="72" align="center">
+      <el-table-column :label="t('platform.logo')" width="72" align="center">
         <template #default="{ row }">
           <img v-if="row.logo_url" :src="row.logo_url" class="row-logo" :alt="row.title" />
           <span v-else class="muted">—</span>
         </template>
       </el-table-column>
-      <el-table-column prop="title" label="文檔名稱" min-width="180" />
-      <el-table-column prop="description" label="説明" min-width="200" show-overflow-tooltip />
-      <el-table-column prop="section_count" label="章節數" width="90" />
-      <el-table-column label="狀態" width="90">
+      <el-table-column prop="title" :label="t('platform.title')" min-width="180" />
+      <el-table-column :label="t('platform.websiteUrl')" min-width="180">
+        <template #default="{ row }">
+          <a v-if="row.website_url" :href="row.website_url" target="_blank" class="website-link">{{ row.website_url }}</a>
+          <span v-else class="muted">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="description" :label="t('platform.description')" min-width="200" show-overflow-tooltip />
+      <el-table-column prop="section_count" :label="t('platform.sectionCount')" width="90" />
+      <el-table-column :label="t('platform.status')" width="90">
         <template #default="{ row }">
           <el-tag :type="row.is_published ? 'success' : 'info'" effect="plain">
-            {{ row.is_published ? '已發佈' : '草稿' }}
+            {{ row.is_published ? t('platform.published') : t('platform.draft') }}
           </el-tag>
         </template>
       </el-table-column>
-      <el-table-column prop="created_at" label="建立時間" min-width="160">
+      <el-table-column prop="created_at" :label="t('platform.createdAt')" min-width="160">
         <template #default="{ row }">{{ row.created_at?.slice(0, 19).replace('T', ' ') }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="460" fixed="right">
+      <el-table-column :label="t('common.actions')" width="460" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="router.push({ name: 'manual-editor', params: { slug: row.slug || row.id } })">編輯內容</el-button>
-          <el-button link type="primary" @click="openChangelog(row)">更新日志</el-button>
-          <el-button link type="primary" @click="openCustomerSupport(row)">客服支援</el-button>
-          <el-button link type="primary" @click="openTranslation(row)">翻譯</el-button>
-          <el-button v-if="auth.user?.is_super_admin" link type="success" @click="openAccess(row)">授權</el-button>
-          <el-button link @click="openEdit(row)">設定</el-button>
-          <el-button link type="danger" @click="remove(row)">刪除</el-button>
+          <el-button link type="primary" @click="router.push({ name: 'manual-editor', params: { slug: row.slug || row.id } })">{{ t('platform.editContent') }}</el-button>
+          <el-button link type="primary" @click="openChangelog(row)">{{ t('platform.changelog') }}</el-button>
+          <el-button link type="primary" @click="openCustomerSupport(row)">{{ t('platform.customerSupport') }}</el-button>
+          <el-button link type="primary" @click="openTranslation(row)">{{ t('platform.translation') }}</el-button>
+          <el-button v-if="auth.user?.is_super_admin" link type="success" @click="openAccess(row)">{{ t('platform.authorization') }}</el-button>
+          <el-button link @click="openEdit(row)">{{ t('platform.settings') }}</el-button>
+          <el-button link type="danger" @click="remove(row)">{{ t('common.delete') }}</el-button>
         </template>
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.isEdit ? '編輯文檔' : '新增平臺文檔'" width="560px">
+    <el-dialog v-model="dialog.visible" :title="dialog.isEdit ? t('platform.editPlatform') : t('platform.createPlatform')" width="560px">
       <el-form label-width="90px">
-        <el-form-item label="標題"><el-input v-model="dialog.form.title" /></el-form-item>
-        <el-form-item label="Logo">
+        <el-form-item :label="t('platform.title')"><el-input v-model="dialog.form.title" /></el-form-item>
+        <el-form-item :label="t('platform.logo')">
           <div class="logo-field">
             <div class="logo-ops">
-              <el-button size="small" @click="logoPickerVisible = true">從媒體庫選擇</el-button>
+              <el-button size="small" @click="logoPickerVisible = true">{{ t('media.selectFromMedia') }}</el-button>
               <el-upload :show-file-list="false" :before-upload="onUploadLogo" accept="image/*">
-                <el-button size="small" :icon="UploadFilled">上傳新圖片</el-button>
+                <el-button size="small" :icon="UploadFilled">{{ t('admin.uploadNew') }}</el-button>
               </el-upload>
-              <el-button v-if="dialog.form.logo_url" size="small" link type="danger" @click="clearLogo">清除</el-button>
+              <el-button v-if="dialog.form.logo_url" size="small" link type="danger" @click="clearLogo">{{ t('admin.clear') }}</el-button>
             </div>
             <div class="logo-preview">
               <img v-if="dialog.form.logo_url" :src="dialog.form.logo_url" class="logo-img" />
-              <span v-else class="muted">（未設定）</span>
+              <span v-else class="muted">{{ t('platform.notSet') }}</span>
             </div>
           </div>
         </el-form-item>
-        <el-form-item label="説明"><el-input v-model="dialog.form.description" type="textarea" :rows="2" /></el-form-item>
-        <el-form-item label="支持語言">
+        <el-form-item :label="t('platform.description')"><el-input v-model="dialog.form.description" type="textarea" :rows="2" /></el-form-item>
+        <el-form-item :label="t('platform.languages')">
           <el-checkbox-group v-model="dialog.form.languages">
-            <el-checkbox label="zh-hant">繁體中文</el-checkbox>
-            <el-checkbox label="zh-hans">简体中文</el-checkbox>
-            <el-checkbox label="en">English</el-checkbox>
-            <el-checkbox label="pt">Português</el-checkbox>
+            <el-checkbox label="zh-hant">{{ t('language.zh-hant') }}</el-checkbox>
+            <el-checkbox label="zh-hans">{{ t('language.zh-hans') }}</el-checkbox>
+            <el-checkbox label="en">{{ t('language.en') }}</el-checkbox>
+            <el-checkbox label="pt">{{ t('language.pt') }}</el-checkbox>
           </el-checkbox-group>
         </el-form-item>
-        <el-form-item label="預設語言">
+        <el-form-item :label="t('platform.defaultLanguage')">
           <el-select v-model="dialog.form.default_language" style="width:100%">
             <el-option
               v-for="lang in dialog.form.languages"
@@ -278,25 +279,31 @@ onMounted(load)
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="排序"><el-input-number v-model="dialog.form.sort_order" :min="0" /></el-form-item>
-        <el-form-item label="發佈"><el-switch v-model="dialog.form.is_published" /></el-form-item>
+        <el-form-item :label="t('platform.sortOrder')"><el-input-number v-model="dialog.form.sort_order" :min="0" /></el-form-item>
+        <el-form-item :label="t('platform.footerCopyright')">
+          <el-input v-model="dialog.form.footer_copyright" :placeholder="t('platform.footerCopyrightPlaceholder')" />
+        </el-form-item>
+        <el-form-item :label="t('platform.websiteUrl')">
+          <el-input v-model="dialog.form.website_url" :placeholder="t('platform.websiteUrlPlaceholder')" />
+        </el-form-item>
+        <el-form-item :label="t('platform.publish')"><el-switch v-model="dialog.form.is_published" /></el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialog.visible = false">取消</el-button>
-        <el-button type="primary" :loading="dialog.submitting" @click="submit">確定</el-button>
+        <el-button @click="dialog.visible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="dialog.submitting" @click="submit">{{ t('common.confirm') }}</el-button>
       </template>
     </el-dialog>
-    <el-dialog v-model="accessDialog.visible" :title="`授權管理 — ${accessDialog.platform?.title}`" width="620px" top="6vh">
+    <el-dialog v-model="accessDialog.visible" :title="t('access.management', { title: accessDialog.platform?.title })" width="620px" top="6vh">
       <el-table :data="accessDialog.users" border max-height="60vh">
-        <el-table-column prop="username" label="帳號" min-width="120" />
-        <el-table-column label="角色" width="100">
+        <el-table-column prop="username" :label="t('access.username')" min-width="120" />
+        <el-table-column :label="t('access.role')" width="100">
           <template #default="{ row }">
             <el-tag size="small" :type="row.is_super_admin ? 'danger' : row.role === 'editor' ? 'warning' : 'info'">
-              {{ row.is_super_admin ? '超管' : row.role }}
+              {{ row.is_super_admin ? t('access.superAdmin') : row.role }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="授權查看" width="100" align="center">
+        <el-table-column :label="t('access.viewAccess')" width="100" align="center">
           <template #default="{ row }">
             <el-checkbox
               :model-value="isGranted(row.id)"
@@ -305,7 +312,7 @@ onMounted(load)
             />
           </template>
         </el-table-column>
-        <el-table-column label="可編輯" width="100" align="center">
+        <el-table-column :label="t('access.canEdit')" width="100" align="center">
           <template #default="{ row }">
             <el-switch
               :model-value="!!accessDialog.grants[row.id]?.can_edit"
@@ -316,12 +323,12 @@ onMounted(load)
         </el-table-column>
       </el-table>
       <template #footer>
-        <el-button @click="accessDialog.visible = false">取消</el-button>
-        <el-button type="primary" :loading="accessDialog.submitting" @click="saveAccess">儲存授權</el-button>
+        <el-button @click="accessDialog.visible = false">{{ t('access.cancel') }}</el-button>
+        <el-button type="primary" :loading="accessDialog.submitting" @click="saveAccess">{{ t('access.save') }}</el-button>
       </template>
     </el-dialog>
 
-    <MediaPicker v-model="logoPickerVisible" title="選擇文檔 Logo" @select="onPickLogo" />
+    <MediaPicker v-model="logoPickerVisible" :title="t('media.selectLogoTitle')" @select="onPickLogo" />
 
     <ChangelogManageDialog
       v-model="changelogDialog.visible"
@@ -349,4 +356,6 @@ onMounted(load)
 .logo-img { max-height: 40px; border: 1px solid #f0f0f0; border-radius: 6px; padding: 2px 6px; }
 .muted { color: #c0c4cc; font-size: 13px; }
 .row-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 6px; border: 1px solid #f0f0f0; padding: 2px; }
+.website-link { color: #165dff; text-decoration: none; font-size: 13px; }
+.website-link:hover { text-decoration: underline; }
 </style>

@@ -47,17 +47,21 @@ function switchLang(lang) {
 
 <template>
   <el-dropdown trigger="click" @command="switchLang">
-    <el-button :size="size" link class="lang-btn">
+    <el-button :size="size" class="lang-btn" round>
+      <span class="lang-icon">🌐</span>
       <span class="lang-name">{{ LANG_MAP[currentLang] }}</span>
+      <span class="arrow">▾</span>
     </el-button>
     <template #dropdown>
-      <el-dropdown-menu>
+      <el-dropdown-menu class="lang-menu">
         <el-dropdown-item
           v-for="lang in availableLanguages"
           :key="lang"
           :command="lang"
           :class="{ 'is-active': lang === currentLang }"
         >
+          <span class="check" v-if="lang === currentLang">✓</span>
+          <span v-else class="check-placeholder"></span>
           {{ LANG_MAP[lang] }}
         </el-dropdown-item>
       </el-dropdown-menu>
@@ -67,16 +71,50 @@ function switchLang(lang) {
 
 <style scoped>
 .lang-btn {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  cursor: pointer;
+  padding: 6px 12px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid #e5e6eb;
+  border-radius: 20px;
+  color: #4e5969;
+  font-size: 13px;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  backdrop-filter: blur(4px);
 }
-.lang-name {
+.lang-btn:hover {
+  background: #fff;
+  border-color: #165dff;
+  color: #165dff;
+  box-shadow: 0 2px 8px rgba(22, 93, 255, 0.15);
+}
+.lang-icon {
+  font-size: 14px;
+}
+.arrow {
+  font-size: 10px;
+  opacity: 0.6;
+  margin-left: 2px;
+}
+.lang-menu :deep(.el-dropdown-menu__item) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
   font-size: 13px;
 }
-.is-active {
+.lang-menu :deep(.el-dropdown-menu__item.is-active) {
   color: #165dff;
   font-weight: 600;
+  background: #f0f5ff;
+}
+.check {
+  color: #165dff;
+  font-weight: bold;
+}
+.check-placeholder {
+  width: 16px;
 }
 </style>

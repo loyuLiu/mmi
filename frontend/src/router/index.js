@@ -121,7 +121,12 @@ router.beforeEach(async (to) => {
     return { name: 'home' }
   }
 
-  const base = site.site_name || 'eRSManual'
+  // 分享頁面由組件自行設定 title / favicon
+  if (to.meta.public && to.name === 'share') {
+    return
+  }
+
+  const base = site.site_title || site.site_name || '平臺文檔'
   document.title = to.meta.title ? `${to.meta.title} · ${base}` : base
 })
 

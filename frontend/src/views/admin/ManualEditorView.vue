@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import Editor from '@tinymce/tinymce-vue'
 import 'tinymce/tinymce'
@@ -39,6 +40,7 @@ import {
 import MediaPicker from '@/components/MediaPicker.vue'
 
 const route = useRoute()
+const { t } = useI18n()
 const platformKey = computed(() => route.params.slug)
 
 const platform = ref(null)
@@ -93,7 +95,7 @@ function onTitleInput(val) {
 }
 
 const translatedPlatformTitle = computed(() => {
-  if (!platform.value) return '載入中…'
+  if (!platform.value) return t('common.loading')
   const trans = platform.value.translations?.find(t => t.language_code === currentLang.value)
   return trans?.title || platform.value.title
 })
@@ -148,10 +150,10 @@ async function handleImageUpload(blobInfo, progress) {
     if (url) {
       return url
     }
-    throw new Error('上傳成功但未返回 URL')
+    throw new Error(t('editor.uploadFailed'))
   } catch (e) {
-    console.error('上傳失敗:', e)
-    ElMessage.error('圖片上傳失敗')
+    console.error(t('editor.uploadFailed'), e)
+    ElMessage.error(t('editor.uploadFailed'))
     return null
   }
 }
@@ -196,10 +198,10 @@ const editorInit = {
         try {
           const url = await uploadFile(file)
           if (url) callback(url)
-          else ElMessage.error('上傳失敗')
+          else ElMessage.error(t('editor.uploadFailed'))
         } catch (e) {
-          console.error('上傳錯誤:', e)
-          ElMessage.error('上傳失敗')
+          console.error(t('editor.uploadFailed'), e)
+          ElMessage.error(t('editor.uploadFailed'))
         }
       }
       input.click()
@@ -207,7 +209,7 @@ const editorInit = {
   },
   setup: (editor) => {
     editor.ui.registry.addMenuButton('ersLangSwitch', {
-      text: '語言',
+      text: t('editor.language'),
       icon: 'translate',
       fetch: (callback) => {
         const items = availableLanguages.value.map(lang => ({
@@ -349,10 +351,10 @@ async function autoTranslate(targetLang) {
     else translations.value.push(saved)
     
     editorContent.value = translatedContent
-    ElMessage.success('已自動翻譯')
+    ElMessage.success(t('editor.autoTranslateSuccess'))
   } catch (e) {
-    console.error('翻譯失敗:', e)
-    ElMessage.warning('自動翻譯失敗，請手動翻譯')
+    console.error(t('editor.autoTranslateFailed'), e)
+    ElMessage.warning(t('editor.autoTranslateFailed'))
     editorContent.value = active.value?.content_markdown || ''
   } finally {
     loadingContent.value = false
@@ -425,7 +427,7 @@ async function save(silent = false) {
     }
     
     dirty.value = false
-    if (!silent) ElMessage.success('已儲存')
+    if (!silent) ElMessage.success(t('editor.saveSuccess'))
   } finally {
     saving.value = false
   }
@@ -434,14 +436,13 @@ async function save(silent = false) {
 // ============ 章節操作 ============
 async function addRoot() {
   const isDefaultLang = currentLang.value === (platform.value?.default_language || 'zh-hant')
-  const langLabels = { 'zh-hant': '繁體中文', 'zh-hans': '简体中文', 'en': 'English', 'pt': 'Português' }
-  const langLabel = langLabels[currentLang.value] || currentLang.value
+  const langLabel = LANG_LABELS[currentLang.value] || currentLang.value
 
-  const promptTitle = isDefaultLang ? '新增頂層章節' : `新增頂層章節（${langLabel}）`
+  const promptTitle = isDefaultLang ? t('section.addRootTitle') : t('section.addRootTitleLang', { lang: langLabel })
 
-  const { value } = await ElMessageBox.prompt('章節標題', promptTitle, {
-    confirmButtonText: '新增', cancelButtonText: '取消', inputPattern: /.+/,
-    inputErrorMessage: '標題必填',
+  const { value } = await ElMessageBox.prompt(t('section.newSectionTitle'), promptTitle, {
+    confirmButtonText: t('section.add'), cancelButtonText: t('common.cancel'), inputPattern: /.+/,
+    inputErrorMessage: t('common.required'),
   })
 
   if (isDefaultLang) {
@@ -460,21 +461,20 @@ async function addRoot() {
     await loadTree(false, currentLang.value)
     await selectNode(s.id)
   }
-  ElMessage.success('已新增')
+  ElMessage.success(t('section.added'))
 }
 
 async function addChild() {
-  if (!activeId.value) return ElMessage.warning('請先選擇一個父章節')
+  if (!activeId.value) return ElMessage.warning(t('section.selectHint'))
   const isDefaultLang = currentLang.value === (platform.value?.default_language || 'zh-hant')
-  const langLabels = { 'zh-hant': '繁體中文', 'zh-hans': '简体中文', 'en': 'English', 'pt': 'Português' }
-  const langLabel = langLabels[currentLang.value] || currentLang.value
+  const langLabel = LANG_LABELS[currentLang.value] || currentLang.value
 
   const promptTitle = isDefaultLang
-    ? `在「${active.value?.title}」下新增子章節`
-    : `在「${active.value?.title}」下新增子章節（${langLabel}）`
+    ? t('section.addChildTitle', { title: active.value?.title })
+    : t('section.addChildTitleLang', { title: active.value?.title, lang: langLabel })
 
-  const { value } = await ElMessageBox.prompt('章節標題', promptTitle, {
-    confirmButtonText: '新增', cancelButtonText: '取消', inputPattern: /.+/, inputErrorMessage: '標題必填',
+  const { value } = await ElMessageBox.prompt(t('section.newSectionTitle'), promptTitle, {
+    confirmButtonText: t('section.add'), cancelButtonText: t('common.cancel'), inputPattern: /.+/, inputErrorMessage: t('common.required'),
   })
 
   if (isDefaultLang) {
@@ -493,15 +493,15 @@ async function addChild() {
     await loadTree(false, currentLang.value)
     await selectNode(s.id)
   }
-  ElMessage.success('已新增')
+  ElMessage.success(t('section.added'))
 }
 
 async function rename() {
   if (!active.value) return
   const currentTitle = displayTitle.value
-  const { value } = await ElMessageBox.prompt('新標題', '重新命名', {
-    confirmButtonText: '儲存', cancelButtonText: '取消',
-    inputValue: currentTitle, inputPattern: /.+/, inputErrorMessage: '標題必填',
+  const { value } = await ElMessageBox.prompt(t('section.newTitle'), t('section.renameTitle'), {
+    confirmButtonText: t('common.save'), cancelButtonText: t('common.cancel'),
+    inputValue: currentTitle, inputPattern: /.+/, inputErrorMessage: t('common.required'),
   })
   
   if (isOriginalLang.value) {
@@ -537,17 +537,17 @@ async function rename() {
     else translations.value.push({ ...currentTranslation.value })
   }
   await loadTree(false, isOriginalLang.value ? null : currentLang.value)
-  ElMessage.success('已重新命名')
+  ElMessage.success(t('section.renamed'))
 }
 
 async function remove() {
   if (!active.value) return
-  await ElMessageBox.confirm(`確定刪除章節「${active.value.title}」及其所有子章節？`, '刪除確認', { type: 'warning' })
+  await ElMessageBox.confirm(t('section.deleteConfirm', { title: active.value.title }), t('common.confirm'), { type: 'warning' })
   await deleteSection(active.value.id)
   activeId.value = null
   active.value = null
   await loadTree(true)
-  ElMessage.success('已刪除')
+  ElMessage.success(t('common.delete'))
 }
 
 // ============ 拖拽排序 ============
@@ -563,7 +563,7 @@ async function onDrop(draggingNode, dropNode, dropType) {
   const items = siblings.map((c, i) => ({ id: c.data.id, parent: parentId, sort_order: i }))
   try {
     tree.value = await reorderSections(platformKey.value, items)
-    ElMessage.success('已調整順序')
+    ElMessage.success(t('editor.reorderSuccess'))
   } catch (e) {
     await loadTree()
   }
@@ -587,7 +587,7 @@ onBeforeUnmount(() => {
           <img v-if="platform?.logo_url" :src="platform.logo_url" class="head-logo" :alt="platform.title" />
           <span class="title">{{ translatedPlatformTitle }}</span>
         </div>
-        <el-button size="small" type="primary" link @click="addRoot">+ 頂層</el-button>
+        <el-button size="small" type="primary" link @click="addRoot">+ {{ t('section.createRoot') }}</el-button>
       </div>
       <div v-loading="loadingTree" class="tree-wrap">
         <el-tree
@@ -618,13 +618,13 @@ onBeforeUnmount(() => {
       <div v-if="active" class="editor-toolbar">
         <el-input :model-value="displayTitle" class="title-input" @update:model-value="onTitleInput" />
         <el-button-group>
-          <el-button size="small" @click="addChild">新增子章節</el-button>
-          <el-button size="small" @click="rename">重新命名</el-button>
-          <el-button size="small" type="danger" @click="remove">刪除</el-button>
+        <el-button size="small" @click="addChild">{{ t('section.createChild') }}</el-button>
+        <el-button size="small" @click="rename">{{ t('section.rename') }}</el-button>
+        <el-button size="small" type="danger" @click="remove">{{ t('section.delete') }}</el-button>
         </el-button-group>
-        <el-button size="small" @click="mediaPickerVisible = true">媒體庫</el-button>
+        <el-button size="small" @click="mediaPickerVisible = true">{{ t('editor.mediaLibrary') }}</el-button>
         <el-button size="small" type="primary" :loading="saving" @click="save(false)">
-          {{ dirty ? '儲存 *' : '儲存' }}
+          {{ dirty ? t('section.unsaved') : t('section.save') }}
         </el-button>
       </div>
 
@@ -651,11 +651,11 @@ onBeforeUnmount(() => {
           :init="editorInit"
         />
       </div>
-      <el-empty v-else description="請從左側選擇或新增章節" class="empty" />
+      <el-empty v-else :description="t('editor.selectOrAdd')" class="empty" />
     </div>
 
     <!-- 媒體庫選擇 -->
-    <MediaPicker v-model="mediaPickerVisible" title="從媒體庫插入" @select="onPickMedia" />
+    <MediaPicker v-model="mediaPickerVisible" :title="t('editor.insertMedia')" @select="onPickMedia" />
   </div>
 </template>
 
