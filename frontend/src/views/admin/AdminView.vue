@@ -3,8 +3,8 @@ import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { UploadFilled } from '@element-plus/icons-vue'
-import { createPlatform, deletePlatform, getAccess, listPlatforms, putAccess, updatePlatform } from '@/api/manuals'
+import { UploadFilled, Download } from '@element-plus/icons-vue'
+import { createPlatform, deletePlatform, getAccess, listPlatforms, putAccess, updatePlatform, exportPdf } from '@/api/manuals'
 import { listUsers } from '@/api/users'
 import { uploadMedia } from '@/api/media'
 import { useAuthStore } from '@/stores/auth'
@@ -25,6 +25,7 @@ const logoPickerVisible = ref(false)
 const changelogDialog = ref({ visible: false, platform: null })
 const customerSupportDialog = ref({ visible: false, platform: null })
 const translationDialog = ref({ visible: false, platform: null })
+const exportPdfDialog = ref({ visible: false, platform: null, language: '', exporting: false })
 
 const accessDialog = ref({
   visible: false,
@@ -193,6 +194,55 @@ function openTranslation(row) {
   translationDialog.value.visible = true
 }
 
+function openExportPdf(row) {
+  exportPdfDialog.value.platform = row
+  exportPdfDialog.value.language = row.default_language || 'zh-hant'
+  exportPdfDialog.value.exporting = false
+  exportPdfDialog.value.visible = true
+}
+
+async function confirmExportPdf() {
+  exportPdfDialog.value.exporting = true
+  try {
+    const res = await exportPdf(exportPdfDialog.value.platform.id, {
+      language: exportPdfDialog.value.language,
+    })
+    const blob = res.data
+
+    // 解析后端返回的文件名
+    let filename = `${exportPdfDialog.value.platform.title}_${exportPdfDialog.value.language}.pdf`
+    // 兼容不同 axios 版本获取 header
+    const headers = res.headers
+    const disposition = typeof headers.get === 'function' 
+      ? headers.get('content-disposition') 
+      : headers['content-disposition']
+    
+    if (disposition) {
+      const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/)
+      if (utf8Match) {
+        filename = decodeURIComponent(utf8Match[1])
+      }
+    }
+
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
+
+    ElMessage.success(t('platform.exportPdfSuccess'))
+    exportPdfDialog.value.visible = false
+  } catch (e) {
+    const msg = e.response?.data?.message || t('platform.exportPdfFailed')
+    ElMessage.error(msg)
+  } finally {
+    exportPdfDialog.value.exporting = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -229,12 +279,13 @@ onMounted(load)
       <el-table-column prop="created_at" :label="t('platform.createdAt')" min-width="160">
         <template #default="{ row }">{{ row.created_at?.slice(0, 19).replace('T', ' ') }}</template>
       </el-table-column>
-      <el-table-column :label="t('common.actions')" width="460" fixed="right">
+      <el-table-column :label="t('common.actions')" width="540" fixed="right">
         <template #default="{ row }">
           <el-button link type="primary" @click="router.push({ name: 'manual-editor', params: { slug: row.slug || row.id } })">{{ t('platform.editContent') }}</el-button>
           <el-button link type="primary" @click="openChangelog(row)">{{ t('platform.changelog') }}</el-button>
           <el-button link type="primary" @click="openCustomerSupport(row)">{{ t('platform.customerSupport') }}</el-button>
-          <el-button link type="primary" @click="openTranslation(row)">{{ t('platform.translation') }}</el-button>
+          <el-button link type="primary" @click="openTranslation(row)">{{ t('platform.titleTranslation') }}</el-button>
+          <el-button link type="success" @click="openExportPdf(row)"><el-icon class="btn-icon"><Download /></el-icon>{{ t('platform.exportPdf') }}</el-button>
           <el-button v-if="auth.user?.is_super_admin" link type="success" @click="openAccess(row)">{{ t('platform.authorization') }}</el-button>
           <el-button link @click="openEdit(row)">{{ t('platform.settings') }}</el-button>
           <el-button link type="danger" @click="remove(row)">{{ t('common.delete') }}</el-button>
@@ -344,6 +395,35 @@ onMounted(load)
       v-model="translationDialog.visible"
       :platform="translationDialog.platform"
     />
+
+    <el-dialog
+      v-model="exportPdfDialog.visible"
+      :title="t('platform.exportPdfTitle', { title: exportPdfDialog.platform?.title })"
+      width="420px"
+    >
+      <el-form label-width="80px">
+        <el-form-item :label="t('platform.exportLanguage')">
+          <el-select v-model="exportPdfDialog.language" style="width: 100%">
+            <el-option
+              v-for="lang in exportPdfDialog.platform?.languages || ['zh-hant']"
+              :key="lang"
+              :label="LANG_LABELS[lang] || lang"
+              :value="lang"
+            />
+          </el-select>
+        </el-form-item>
+        <div class="export-hint">
+          {{ t('platform.exportPdfHint') }}
+        </div>
+      </el-form>
+      <template #footer>
+        <el-button @click="exportPdfDialog.visible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="exportPdfDialog.exporting" @click="confirmExportPdf">
+          <el-icon class="btn-icon"><Download /></el-icon>
+          {{ t('platform.exportPdf') }}
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -358,4 +438,6 @@ onMounted(load)
 .row-logo { width: 40px; height: 40px; object-fit: contain; border-radius: 6px; border: 1px solid #f0f0f0; padding: 2px; }
 .website-link { color: #165dff; text-decoration: none; font-size: 13px; }
 .website-link:hover { text-decoration: underline; }
+.export-hint { font-size: 12px; color: #86909c; line-height: 1.6; margin-top: 8px; padding: 10px; background: #f7f8fa; border-radius: 6px; }
+.btn-icon { margin-right: 4px; }
 </style>

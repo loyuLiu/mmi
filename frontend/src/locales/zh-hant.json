@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "平臺文檔",
+    "appName": "MMI",
     "loading": "載入中…",
     "save": "儲存",
     "cancel": "取消",
@@ -84,6 +84,7 @@
     "authorization": "授權",
     "settings": "設定",
     "translation": "翻譯",
+    "titleTranslation": "標題翻譯",
     "management": "文檔管理",
     "publish": "發佈",
     "selectLogo": "選擇文檔 Logo",
@@ -95,7 +96,13 @@
     "footerCopyright": "頁脚版權",
     "footerCopyrightPlaceholder": "留空則使用站點預設頁脚版權",
     "websiteUrl": "官網網址",
-    "websiteUrlPlaceholder": "例如：https://example.com"
+    "websiteUrlPlaceholder": "例如：https://example.com",
+    "exportPdf": "匯出 PDF",
+    "exportPdfTitle": "匯出「{title}」為 PDF",
+    "exportLanguage": "選擇語言",
+    "exportPdfHint": "將匯出該文檔的所有已發佈章節為 PDF 檔案。",
+    "exportPdfSuccess": "PDF 匯出成功",
+    "exportPdfFailed": "PDF 匯出失敗"
   },
   "section": {
     "title": "章節標題",
@@ -137,6 +144,10 @@
     "uploadFailed": "上傳失敗",
     "autoTranslateSuccess": "已自動翻譯",
     "autoTranslateFailed": "自動翻譯失敗，請手動翻譯",
+    "reTranslate": "自動翻譯",
+    "manualTranslated": "手動翻譯",
+    "translateLimitReached": "免費翻譯額度已用完，請稍後再試或手動翻譯",
+    "translateNoKey": "請先設定翻譯接口金鑰",
     "reorderSuccess": "已調整順序",
     "saveSuccess": "已儲存"
   },
@@ -222,7 +233,8 @@
     "passwordCopied": "已複製密碼",
     "pleaseSelectPlatform": "請選擇文檔",
     "clickToCopy": "點擊複製",
-    "favicon": "網站圖標"
+    "favicon": "網站圖標",
+    "allowExportPdf": "允許匯出PDF"
   },
   "admin": {
     "shareManagement": "發佈鏈接管理",
@@ -353,6 +365,10 @@
     "query": "查詢",
     "id": "ID",
     "username": "帳號",
+    "alias": "別名",
+    "source": "來源",
+    "local": "本地",
+    "avatar": "頭像",
     "email": "郵箱",
     "role": "角色",
     "phone": "電話",
@@ -445,6 +461,8 @@
   "siteSettings": {
     "title": "站點設定",
     "hint": "設定整個平臺的 Logo、瀏覽器 Favicon（title icon）與名稱。圖片來自媒體庫。",
+    "basicSettings": "基本設定",
+    "ldapDisabled": "LDAP 功能已關閉，請點擊上方開關啟用",
     "siteName": "網站名稱",
     "siteNamePlaceholder": "顯示於頂部與登入頁",
     "browserTitle": "瀏覽器標題",
@@ -462,7 +480,24 @@
     "copyrightPlaceholder": "例如：Loyu. All rights reserved.",
     "save": "儲存",
     "saved": "已儲存",
-    "uploadedToMedia": "已上傳至媒體庫：{name}"
+    "uploadedToMedia": "已上傳至媒體庫：{name}",
+    "ldapSettings": "LDAP 設定",
+    "ldapEnabled": "啟用 LDAP",
+    "ldapServerUri": "伺服器位址",
+    "ldapServerUriPlaceholder": "例如：ldap://ldap.example.com:389",
+    "ldapBindDn": "綁定 DN",
+    "ldapBindDnPlaceholder": "例如：cn=admin,dc=example,dc=com",
+    "ldapBindPassword": "綁定密碼",
+    "ldapBindPasswordPlaceholder": "LDAP 綁定密碼",
+    "ldapSearchBase": "搜索基礎 DN",
+    "ldapSearchBasePlaceholder": "例如：dc=example,dc=com",
+    "ldapSearchFilter": "搜索過濾",
+    "ldapSearchFilterPlaceholder": "例如：(uid=%(user)s)",
+    "ldapSearchFilterHint": "%(user)s 為登入時輸入的帳號。常見格式：\nOpenLDAP: (uid=%(user)s)\nActive Directory: (&(objectClass=user)(sAMAccountName=%(user)s))",
+    "ldapAttrMap": "字段映射",
+    "ldapAttrMapPlaceholder": "留空則使用預設映射",
+    "ldapAttrMapHint": "將 LDAP 屬性映射到本地用戶字段，JSON 格式，留空使用預設。\n\n本地字段說明：\n  username — 帳號（登入用）\n  email — 郵箱\n  alias — 別名（顯示名稱）\n\n常見 LDAP 屬性：\n  uid — 用戶 ID（OpenLDAP）\n  sAMAccountName — 登入帳號（AD）\n  mail — 郵箱\n  cn — 通用名稱\n  displayName — 顯示名稱\n\n填寫示例：\n  OpenLDAP → username:uid, email:mail, alias:cn\n  AD → username:sAMAccountName, email:mail, alias:displayName",
+    "ldapTest": "測試 LDAP 連接"
   },
   "changelog": {
     "title": "更新日志",
@@ -497,5 +532,19 @@
   },
   "footer": {
     "copyright": "© {year} {text}"
+  },
+  "translationSettings": {
+    "title": "翻譯接口設定",
+    "provider": "翻譯接口",
+    "free": "免費",
+    "saved": "已儲存",
+    "test": "測試接口",
+    "testSuccess": "測試通過，接口可用",
+    "testFail": "測試失敗",
+    "testFailed": "請求失敗",
+    "testNoChange": "返回結果無變化，請檢查配置",
+    "available": "可用",
+    "unavailable": "不可用",
+    "mymemoryHint": "MyMemory 為免費接口，無需金鑰，但有每日使用限制。"
   }
 }

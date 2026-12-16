@@ -13,6 +13,8 @@ class User(AbstractUser):
     role = models.CharField(
         "角色", max_length=20, choices=Role.choices, default=Role.VIEWER
     )
+    alias = models.CharField("賬號", max_length=100, blank=True, default="")
+    source = models.CharField("來源", max_length=20, default="local", choices=[("local", "本地"), ("ldap", "LDAP")])
     phone = models.CharField("電話", max_length=20, blank=True, default="")
     avatar = models.ImageField("頭像", upload_to="avatars/", blank=True, null=True)
     remark = models.CharField("備註", max_length=200, blank=True, default="")

@@ -213,7 +213,7 @@ async function openCustomerSupport() {
 watch(() => route.params.slug, (v) => { if (v) loadPlatform() })
 watch(currentLang, (newLang) => {
   if (platform.value) {
-    loadTree(false, isOriginalLang.value ? null : newLang)
+    loadTree(false, newLang)
   }
 })
 onMounted(loadPlatform)

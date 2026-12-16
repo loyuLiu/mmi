@@ -1,10 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="12" fill="#165dff"/>
-  <path d="M20 14h16l12 12v24a2 2 0 0 1-2 2H20a2 2 0 0 1-2-2V16a2 2 0 0 1 2-2z" fill="#fff"/>
-  <path d="M36 14l12 12H36z" fill="#a8c7ff"/>
-  <g stroke="#165dff" stroke-width="3" stroke-linecap="round">
-    <line x1="24" y1="32" x2="40" y2="32"/>
-    <line x1="24" y1="40" x2="40" y2="40"/>
-    <line x1="24" y1="48" x2="34" y2="48"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <style>
+      .bg { fill: #7CB342; }
+      .letter { fill: #FFFFFF; }
+    </style>
+  </defs>
+
+  <!-- Rounded square background -->
+  <rect class="bg" x="0" y="0" width="512" height="512" rx="100" ry="100" />
+
+  <!-- Letter M -->
+  <path class="letter" d="
+    M 140 140
+    L 140 372
+    L 200 372
+    L 200 220
+    L 256 340
+    L 312 220
+    L 312 372
+    L 372 372
+    L 372 140
+    L 300 140
+    L 256 260
+    L 212 140
+    Z
+  " />
 </svg>

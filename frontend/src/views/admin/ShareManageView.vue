@@ -30,6 +30,7 @@ const dialog = reactive({
     expires_at: null,
     max_views: null,
     is_active: true,
+    allow_export_pdf: false,
     favicon: '',
     favicon_url: '',
   },
@@ -116,7 +117,7 @@ function openCreate() {
   Object.assign(dialog.form, {
     platform: platforms.value[0]?.id || null,
     section: null, title: '', password: '', clearPassword: false,
-    expires_at: null, max_views: null, is_active: true,
+    expires_at: null, max_views: null, is_active: true, allow_export_pdf: false,
     favicon: '', favicon_url: '',
   })
   dialog.treeData = []
@@ -136,6 +137,7 @@ async function openEdit(row) {
     expires_at: row.expires_at ? new Date(row.expires_at) : null,
     max_views: row.max_views ?? null,
     is_active: row.is_active,
+    allow_export_pdf: row.allow_export_pdf ?? false,
     favicon: row.favicon || '',
     favicon_url: row.favicon_url || '',
   })
@@ -153,6 +155,7 @@ function buildPayload() {
     expires_at: f.expires_at || null,
     max_views: f.max_views === null || f.max_views === '' ? null : f.max_views,
     is_active: f.is_active,
+    allow_export_pdf: f.allow_export_pdf,
     favicon: f.favicon || '',
   }
   if (f.clearPassword) {
@@ -289,7 +292,7 @@ const totalViews = computed(() => list.value.reduce((s, r) => s + (r.view_count 
       :title="dialog.isEdit ? t('share.editShare') : t('share.newShareLink')"
       width="520px"
     >
-      <el-form label-width="90px">
+      <el-form label-width="110px">
         <el-form-item :label="t('share.platform')">
           <el-select v-model="dialog.form.platform" style="width:100%" @change="onPlatformChange">
             <el-option v-for="p in platforms" :key="p.id" :label="p.title" :value="p.id" />
@@ -339,6 +342,9 @@ const totalViews = computed(() => list.value.reduce((s, r) => s + (r.view_count 
         </el-form-item>
         <el-form-item :label="t('share.enabled')">
           <el-switch v-model="dialog.form.is_active" />
+        </el-form-item>
+        <el-form-item :label="t('share.allowExportPdf')">
+          <el-switch v-model="dialog.form.allow_export_pdf" />
         </el-form-item>
         <el-form-item :label="t('share.favicon')">
           <div class="logo-field">

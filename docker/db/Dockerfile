@@ -1,6 +1,6 @@
 FROM postgres:16
 
-LABEL maintainer="eRSManual"
+LABEL maintainer="MMI"
 
 # 安装编译依赖并编译 pg_jieba（含 cppjieba 子模块，提供中文分词）
 RUN set -eux; \

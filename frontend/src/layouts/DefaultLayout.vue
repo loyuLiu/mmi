@@ -3,6 +3,7 @@ import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useSiteConfigStore } from '@/stores/siteConfig'
+import { getAvatarColor, getAvatarText } from '@/utils/avatar'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 
 const router = useRouter()
@@ -21,7 +22,7 @@ function onLogout() {
     <el-header class="header">
       <div class="brand" @click="router.push({ name: 'home' })">
         <img v-if="site.hasLogo" :src="site.logo_url" class="logo-img" alt="logo" />
-        <span v-else class="logo">Loyu</span>
+        <img v-else src="/logo.png" class="logo-img" alt="logo" />
         <span class="title">{{ site.site_name || t('common.appName') }}</span>
       </div>
 
@@ -39,8 +40,10 @@ function onLogout() {
         <el-dropdown v-if="auth.user">
           <span class="user">
             <el-avatar v-if="auth.user.avatar_url" :size="28" :src="auth.user.avatar_url" />
-            <el-avatar v-else :size="28">{{ auth.user.username.charAt(0).toUpperCase() }}</el-avatar>
-            <span class="name">{{ auth.user.username }}</span>
+            <el-avatar v-else :size="28" :style="{ background: getAvatarColor(auth.user.alias || auth.user.username), color: '#fff' }">
+              {{ getAvatarText(auth.user) }}
+            </el-avatar>
+            <span class="name">{{ auth.user.alias || auth.user.username }}</span>
             <el-tag size="small" type="info">{{ auth.user.role_display || auth.user.role }}</el-tag>
           </span>
           <template #dropdown>

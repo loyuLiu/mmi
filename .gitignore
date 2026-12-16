@@ -7,6 +7,7 @@ __pycache__/
 .venv/
 venv/
 env/
+volumes/
 *.egg-info/
 .installed.cfg
 *.egg
@@ -15,9 +16,9 @@ env/
 local_settings.py
 db.sqlite3
 db.sqlite3-journal
-/media/
-/staticfiles/
-/static_collected/
+backend/media/
+staticfiles/
+static_collected/
 
 # ===== Env / Secrets =====
 .env

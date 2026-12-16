@@ -6,6 +6,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from django.contrib.auth import authenticate
+
+from apps.sitesettings.models import SiteSetting
+
 from .models import User
 from .permissions import IsSuperAdmin
 from .serializers import (
@@ -19,7 +23,7 @@ from .serializers import (
 
 
 class LoginView(APIView):
-    """支持用戶名或郵箱登入。"""
+    """支持用戶名或郵箱登入（本地 + LDAP 自動判斷）。"""
 
     permission_classes = []
 
@@ -33,14 +37,27 @@ class LoginView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # 嘗試用用戶名查找
-        user = User.objects.filter(username=username).first()
+        user = None
 
-        # 如果找不到，嘗試用郵箱查找
-        if not user and "@" in username:
-            user = User.objects.filter(email=username).first()
+        # 如果 LDAP 啟用，先嘗試 LDAP 認證
+        ldap_config = _get_ldap_config()
+        if ldap_config["enabled"]:
+            user = authenticate(request, username=username, password=password)
 
-        if not user or not user.check_password(password):
+        # LDAP 未啟用或認證失敗，回退本地資料庫認證
+        if user is None:
+            local_user = User.objects.filter(username=username).first()
+            if not local_user and "@" in username:
+                local_user = User.objects.filter(email=username).first()
+            if local_user and local_user.check_password(password):
+                if not local_user.is_active:
+                    return Response(
+                        {"detail": "此帳號已被停用。"},
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
+                user = local_user
+
+        if user is None:
             return Response(
                 {"detail": "帳號或密碼錯誤。"},
                 status=status.HTTP_401_UNAUTHORIZED,
@@ -57,6 +74,17 @@ class LoginView(APIView):
             "access": str(refresh.access_token),
             "refresh": str(refresh),
         })
+
+
+def _get_ldap_config():
+    """從站點設定讀取 LDAP 配置。"""
+    try:
+        site = SiteSetting.get_solo()
+        return {
+            "enabled": site.ldap_enabled,
+        }
+    except Exception:
+        return {"enabled": False}
 
 
 class MeView(APIView):

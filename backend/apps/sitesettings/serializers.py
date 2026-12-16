@@ -20,6 +20,9 @@ class SiteSettingSerializer(serializers.ModelSerializer):
             "logo", "favicon",
             "logo_url", "favicon_url",
             "footer_copyright",
+            "ldap_enabled", "ldap_server_uri", "ldap_bind_dn",
+            "ldap_bind_password", "ldap_search_base",
+            "ldap_search_filter", "ldap_attr_map",
         )
         extra_kwargs = {
             "site_name": {"required": False, "allow_blank": True},
@@ -27,6 +30,13 @@ class SiteSettingSerializer(serializers.ModelSerializer):
             "logo": {"required": False, "allow_blank": True},
             "favicon": {"required": False, "allow_blank": True},
             "footer_copyright": {"required": False, "allow_blank": True},
+            "ldap_enabled": {"required": False},
+            "ldap_server_uri": {"required": False, "allow_blank": True},
+            "ldap_bind_dn": {"required": False, "allow_blank": True},
+            "ldap_bind_password": {"required": False, "allow_blank": True},
+            "ldap_search_base": {"required": False, "allow_blank": True},
+            "ldap_search_filter": {"required": False, "allow_blank": True},
+            "ldap_attr_map": {"required": False},
         }
 
     def _abs(self, value):

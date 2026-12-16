@@ -27,7 +27,7 @@ class MediaFolder(models.Model):
 
 
 class Media(models.Model):
-    """上傳的圖片 / 影片 / 附件，存放於本地或 MinIO（S3）。"""
+    """上傳的圖片 / 影片 / 附件，存放於本地檔案系統。"""
 
     class Type(models.TextChoices):
         IMAGE = "image", "圖片"

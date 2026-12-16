@@ -1,5 +1,5 @@
 """
-Django settings for eRSManual（从环境变量读取配置）。
+Django settings for MMI（从环境变量读取配置）。
 """
 import os
 from datetime import timedelta
@@ -93,9 +93,9 @@ ASGI_APPLICATION = "config.asgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.environ.get("POSTGRES_DB", "ersmanual"),
-        "USER": os.environ.get("POSTGRES_USER", "ers"),
-        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "ers_secret"),
+        "NAME": os.environ.get("POSTGRES_DB", "mmi"),
+        "USER": os.environ.get("POSTGRES_USER", "mmi"),
+        "PASSWORD": os.environ.get("POSTGRES_PASSWORD", "mmi_secret"),
         "HOST": os.environ.get("POSTGRES_HOST", "db"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
         "CONN_MAX_AGE": 60,
@@ -180,6 +180,14 @@ STORAGES = {
         else "django.contrib.staticfiles.storage.StaticFilesStorage",
     },
 }
+
+# ========================= LDAP 認證 =========================
+# LDAP 設定由站點設定（SiteSetting）動態讀取，不在 .env 中配置。
+# 認證後端在運行時根據 SiteSetting.ldap_enabled 決定是否啟用。
+AUTHENTICATION_BACKENDS = [
+    "apps.accounts.backends.LDAPBackend",
+    "django.contrib.auth.backends.ModelBackend",
+]
 
 
 # ========================= 生產強化 =========================

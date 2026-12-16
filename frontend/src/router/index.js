@@ -126,7 +126,7 @@ router.beforeEach(async (to) => {
     return
   }
 
-  const base = site.site_title || site.site_name || '平臺文檔'
+  const base = site.site_title || site.site_name || 'MMI'
   document.title = to.meta.title ? `${to.meta.title} · ${base}` : base
 })
 

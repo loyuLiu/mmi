@@ -102,7 +102,7 @@ class SectionTranslationSerializer(serializers.ModelSerializer):
         fields = (
             "id", "section", "language_code",
             "title", "content_html", "content_markdown",
-            "updated_by", "updated_at", "created_at",
+            "is_manual", "updated_by", "updated_at", "created_at",
         )
         read_only_fields = ("id", "updated_by", "updated_at", "created_at")
 

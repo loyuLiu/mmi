@@ -16,7 +16,7 @@ class Migration(migrations.Migration):
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('site_name', models.CharField(default='平臺文檔', max_length=100, verbose_name='網站名稱')),
-                ('site_title', models.CharField(default='eRSManual · 平臺文檔', max_length=200, verbose_name='瀏覽器標題')),
+                ('site_title', models.CharField(default='MMI · 平臺文檔', max_length=200, verbose_name='瀏覽器標題')),
                 ('logo', models.ImageField(blank=True, null=True, upload_to='site/', verbose_name='Logo')),
                 ('favicon', models.ImageField(blank=True, null=True, upload_to='site/', verbose_name='Favicon')),
                 ('updated_at', models.DateTimeField(auto_now=True, verbose_name='更新時間')),

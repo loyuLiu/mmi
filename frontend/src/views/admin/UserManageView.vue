@@ -11,6 +11,7 @@ import {
   roleLabel,
   updateUser,
 } from '@/api/users'
+import { getAvatarColor, getAvatarText } from '@/utils/avatar'
 
 const { t } = useI18n()
 
@@ -22,7 +23,7 @@ const dialog = reactive({
   visible: false,
   isEdit: false,
   submitting: false,
-  form: { id: null, username: '', email: '', role: 'viewer', phone: '', remark: '', is_active: true, password: '' },
+  form: { id: null, username: '', email: '', alias: '', role: 'viewer', phone: '', remark: '', is_active: true, password: '' },
 })
 
 const pwdDialog = reactive({
@@ -45,7 +46,7 @@ async function load() {
 
 function openCreate() {
   dialog.isEdit = false
-  dialog.form = { id: null, username: '', email: '', role: 'viewer', phone: '', remark: '', is_active: true, password: '' }
+  dialog.form = { id: null, username: '', email: '', alias: '', role: 'viewer', phone: '', remark: '', is_active: true, password: '' }
   dialog.visible = true
 }
 
@@ -63,12 +64,12 @@ async function submit() {
   try {
     if (dialog.isEdit) {
       await updateUser(f.id, {
-        email: f.email, role: f.role, phone: f.phone, remark: f.remark, is_active: f.is_active,
+        email: f.email, alias: f.alias, role: f.role, phone: f.phone, remark: f.remark, is_active: f.is_active,
       })
       ElMessage.success(t('user.updated'))
     } else {
       await createUser({
-        username: f.username, email: f.email, password: f.password,
+        username: f.username, email: f.email, alias: f.alias, password: f.password,
         role: f.role, phone: f.phone, remark: f.remark, is_active: f.is_active,
       })
       ElMessage.success(t('user.created'))
@@ -128,8 +129,24 @@ onMounted(load)
     </div>
 
     <el-table v-loading="loading" :data="list" border stripe>
+      <el-table-column :label="t('user.avatar')" width="60" align="center">
+        <template #default="{ row }">
+          <el-avatar v-if="row.avatar_url" :size="32" :src="row.avatar_url" />
+          <el-avatar v-else :size="32" :style="{ background: getAvatarColor(row.alias || row.username), color: '#fff', fontSize: '14px' }">
+            {{ getAvatarText(row) }}
+          </el-avatar>
+        </template>
+      </el-table-column>
       <el-table-column prop="id" :label="t('user.id')" width="60" />
       <el-table-column prop="username" :label="t('user.username')" min-width="120" />
+      <el-table-column prop="alias" :label="t('user.alias')" min-width="120" />
+      <el-table-column :label="t('user.source')" width="90">
+        <template #default="{ row }">
+          <el-tag :type="row.source === 'ldap' ? 'success' : 'info'" size="small">
+            {{ row.source === 'ldap' ? 'LDAP' : t('user.local') }}
+          </el-tag>
+        </template>
+      </el-table-column>
       <el-table-column prop="email" :label="t('user.email')" min-width="180" />
       <el-table-column :label="t('user.role')" width="110">
         <template #default="{ row }">
@@ -162,6 +179,9 @@ onMounted(load)
       <el-form label-width="80px">
         <el-form-item :label="t('user.username')">
           <el-input v-model="dialog.form.username" :disabled="dialog.isEdit" />
+        </el-form-item>
+        <el-form-item :label="t('user.alias')">
+          <el-input v-model="dialog.form.alias" :disabled="dialog.isEdit" />
         </el-form-item>
         <el-form-item :label="t('user.emailLabel')"><el-input v-model="dialog.form.email" /></el-form-item>
         <el-form-item v-if="!dialog.isEdit" :label="t('user.password')">

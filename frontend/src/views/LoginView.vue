@@ -42,7 +42,7 @@ async function onSubmit() {
     <el-card class="login-card" shadow="always">
       <div class="login-header">
         <img v-if="site.hasLogo" :src="site.logo_url" class="login-logo" alt="logo" />
-        <span v-else class="logo">Loyu</span>
+        <img v-else src="/logo.png" class="login-logo" alt="logo" />
         <h1>{{ site.site_name || t('common.appName') }}</h1>
         <p class="subtitle">{{ t('login.subtitle') }}</p>
       </div>

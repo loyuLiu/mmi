@@ -17,6 +17,8 @@ export const reorderSections = (id, items) =>
 export const getAccess = (id) => http.get(`/manuals/platforms/${id}/access/`)
 export const putAccess = (id, grants) =>
   http.put(`/manuals/platforms/${id}/access/`, { grants })
+export const exportPdf = (id, data) =>
+  http.post(`/manuals/platforms/${id}/export-pdf/`, data, { responseType: 'blob' })
 
 // ---------- 章節 ----------
 export const getSection = (id) => http.get(`/manuals/sections/${id}/`)

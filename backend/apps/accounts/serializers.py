@@ -15,12 +15,12 @@ class UserSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
-            "id", "username", "email", "role", "role_display",
+            "id", "username", "email", "alias", "source", "role", "role_display",
             "phone", "avatar", "avatar_url", "remark",
             "is_active", "is_staff", "is_super_admin", "is_editor",
             "date_joined",
         )
-        read_only_fields = ("id", "is_staff", "date_joined")
+        read_only_fields = ("id", "is_staff", "date_joined", "source")
 
     def get_role_display(self, obj):
         if obj.is_superuser:
@@ -48,7 +48,7 @@ class UserCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = (
-            "id", "username", "email", "password",
+            "id", "username", "email", "alias", "password",
             "role", "phone", "remark", "is_active",
         )
 
@@ -69,7 +69,7 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ("email", "role", "phone", "remark", "is_active")
+        fields = ("email", "alias", "role", "phone", "remark", "is_active")
 
 
 class PasswordChangeSerializer(serializers.Serializer):

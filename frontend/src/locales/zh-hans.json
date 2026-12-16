@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "平台文档",
+    "appName": "MMI",
     "loading": "加载中…",
     "save": "保存",
     "cancel": "取消",
@@ -84,6 +84,7 @@
     "authorization": "授权",
     "settings": "设置",
     "translation": "翻译",
+    "titleTranslation": "标题翻译",
     "management": "文档管理",
     "publish": "发布",
     "selectLogo": "选择文档 Logo",
@@ -95,7 +96,13 @@
     "footerCopyright": "页脚版权",
     "footerCopyrightPlaceholder": "留空则使用站点默认页脚版权",
     "websiteUrl": "官网网址",
-    "websiteUrlPlaceholder": "例如：https://example.com"
+    "websiteUrlPlaceholder": "例如：https://example.com",
+    "exportPdf": "导出 PDF",
+    "exportPdfTitle": "导出「{title}」为 PDF",
+    "exportLanguage": "选择语言",
+    "exportPdfHint": "将导出该文档的所有已发布章节为 PDF 文件。",
+    "exportPdfSuccess": "PDF 导出成功",
+    "exportPdfFailed": "PDF 导出失败"
   },
   "section": {
     "title": "章节标题",
@@ -137,6 +144,10 @@
     "uploadFailed": "上传失败",
     "autoTranslateSuccess": "已自动翻译",
     "autoTranslateFailed": "自动翻译失败，请手动翻译",
+    "reTranslate": "自动翻译",
+    "manualTranslated": "手动翻译",
+    "translateLimitReached": "免费翻译额度已用完，请稍后再试或手动翻译",
+    "translateNoKey": "请先配置翻译接口密钥",
     "reorderSuccess": "已调整顺序",
     "saveSuccess": "已保存"
   },
@@ -222,7 +233,8 @@
     "passwordCopied": "已复制密码",
     "pleaseSelectPlatform": "请选择文档",
     "clickToCopy": "点击复制",
-    "favicon": "网站图标"
+    "favicon": "网站图标",
+    "allowExportPdf": "允许导出PDF"
   },
   "admin": {
     "shareManagement": "发布链接管理",
@@ -353,6 +365,10 @@
     "query": "查询",
     "id": "ID",
     "username": "账号",
+    "alias": "别名",
+    "source": "来源",
+    "local": "本地",
+    "avatar": "头像",
     "email": "邮箱",
     "role": "角色",
     "phone": "电话",
@@ -445,6 +461,8 @@
   "siteSettings": {
     "title": "站点设置",
     "hint": "设置整个平台的 Logo、浏览器 Favicon（title icon）与名称。图片来自媒体库。",
+    "basicSettings": "基本设置",
+    "ldapDisabled": "LDAP 功能已关闭，请点击上方开关启用",
     "siteName": "网站名称",
     "siteNamePlaceholder": "显示于顶部和登录页",
     "browserTitle": "浏览器标题",
@@ -462,7 +480,24 @@
     "copyrightPlaceholder": "例如：Loyu. All rights reserved.",
     "save": "保存",
     "saved": "已保存",
-    "uploadedToMedia": "已上传至媒体库：{name}"
+    "uploadedToMedia": "已上传至媒体库：{name}",
+    "ldapSettings": "LDAP 设置",
+    "ldapEnabled": "启用 LDAP",
+    "ldapServerUri": "服务器地址",
+    "ldapServerUriPlaceholder": "例如：ldap://ldap.example.com:389",
+    "ldapBindDn": "绑定 DN",
+    "ldapBindDnPlaceholder": "例如：cn=admin,dc=example,dc=com",
+    "ldapBindPassword": "绑定密码",
+    "ldapBindPasswordPlaceholder": "LDAP 绑定密码",
+    "ldapSearchBase": "搜索基础 DN",
+    "ldapSearchBasePlaceholder": "例如：dc=example,dc=com",
+    "ldapSearchFilter": "搜索过滤",
+    "ldapSearchFilterPlaceholder": "例如：(uid=%(user)s)",
+    "ldapSearchFilterHint": "%(user)s 为登入时输入的账号。常见格式：\nOpenLDAP: (uid=%(user)s)\nActive Directory: (&(objectClass=user)(sAMAccountName=%(user)s))",
+    "ldapAttrMap": "字段映射",
+    "ldapAttrMapPlaceholder": "留空则使用默认映射",
+    "ldapAttrMapHint": "将 LDAP 属性映射到本地用户字段，JSON 格式，留空使用默认。\n\n本地字段说明：\n  username — 账号（登入用）\n  email — 邮箱\n  alias — 别名（显示名称）\n\n常见 LDAP 属性：\n  uid — 用户 ID（OpenLDAP）\n  sAMAccountName — 登入账号（AD）\n  mail — 邮箱\n  cn — 通用名称\n  displayName — 显示名称\n\n填写示例：\n  OpenLDAP → username:uid, email:mail, alias:cn\n  AD → username:sAMAccountName, email:mail, alias:displayName",
+    "ldapTest": "测试 LDAP 连接"
   },
   "changelog": {
     "title": "更新日志",
@@ -497,5 +532,19 @@
   },
   "footer": {
     "copyright": "© {year} {text}"
+  },
+  "translationSettings": {
+    "title": "翻译接口设置",
+    "provider": "翻译接口",
+    "free": "免费",
+    "saved": "已保存",
+    "test": "测试接口",
+    "testSuccess": "测试通过，接口可用",
+    "testFail": "测试失败",
+    "testFailed": "请求失败",
+    "testNoChange": "返回结果无变化，请检查配置",
+    "available": "可用",
+    "unavailable": "不可用",
+    "mymemoryHint": "MyMemory 为免费接口，无需密钥，但有每日使用限制。"
   }
 }

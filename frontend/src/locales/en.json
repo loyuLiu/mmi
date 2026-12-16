@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "Platform Docs",
+    "appName": "MMI",
     "loading": "Loading…",
     "save": "Save",
     "cancel": "Cancel",
@@ -84,6 +84,7 @@
     "authorization": "Authorization",
     "settings": "Settings",
     "translation": "Translation",
+    "titleTranslation": "Title Translation",
     "management": "Document Management",
     "publish": "Publish",
     "selectLogo": "Select Document Logo",
@@ -95,7 +96,13 @@
     "footerCopyright": "Footer Copyright",
     "footerCopyrightPlaceholder": "Leave blank to use site default footer",
     "websiteUrl": "Website URL",
-    "websiteUrlPlaceholder": "e.g. https://example.com"
+    "websiteUrlPlaceholder": "e.g. https://example.com",
+    "exportPdf": "Export PDF",
+    "exportPdfTitle": "Export \"{title}\" as PDF",
+    "exportLanguage": "Select Language",
+    "exportPdfHint": "Export all published sections of this document as a PDF file.",
+    "exportPdfSuccess": "PDF exported successfully",
+    "exportPdfFailed": "Failed to export PDF"
   },
   "section": {
     "title": "Section Title",
@@ -137,6 +144,10 @@
     "uploadFailed": "Upload failed",
     "autoTranslateSuccess": "Auto-translated",
     "autoTranslateFailed": "Auto-translate failed, please translate manually",
+    "reTranslate": "Auto Translate",
+    "manualTranslated": "Manual",
+    "translateLimitReached": "Free translation limit reached. Please try again later or translate manually",
+    "translateNoKey": "Please configure translation API key first",
     "reorderSuccess": "Order adjusted",
     "saveSuccess": "Saved"
   },
@@ -222,7 +233,8 @@
     "passwordCopied": "Password copied",
     "pleaseSelectPlatform": "Please select a document",
     "clickToCopy": "Click to copy",
-    "favicon": "Favicon"
+    "favicon": "Favicon",
+    "allowExportPdf": "Allow Export PDF"
   },
   "admin": {
     "shareManagement": "Publish Link Management",
@@ -353,6 +365,10 @@
     "query": "Search",
     "id": "ID",
     "username": "Username",
+    "alias": "Alias",
+    "source": "Source",
+    "local": "Local",
+    "avatar": "Avatar",
     "email": "Email",
     "role": "Role",
     "phone": "Phone",
@@ -445,6 +461,8 @@
   "siteSettings": {
     "title": "Site Settings",
     "hint": "Configure the platform Logo, browser Favicon (title icon) and name. Images come from the media library.",
+    "basicSettings": "Basic Settings",
+    "ldapDisabled": "LDAP is disabled. Toggle the switch above to enable it.",
     "siteName": "Site Name",
     "siteNamePlaceholder": "Displayed at the top and login page",
     "browserTitle": "Browser Title",
@@ -462,7 +480,24 @@
     "copyrightPlaceholder": "e.g.: Loyu. All rights reserved.",
     "save": "Save",
     "saved": "Saved",
-    "uploadedToMedia": "Uploaded to media library: {name}"
+    "uploadedToMedia": "Uploaded to media library: {name}",
+    "ldapSettings": "LDAP Settings",
+    "ldapEnabled": "Enable LDAP",
+    "ldapServerUri": "Server URI",
+    "ldapServerUriPlaceholder": "e.g. ldap://ldap.example.com:389",
+    "ldapBindDn": "Bind DN",
+    "ldapBindDnPlaceholder": "e.g. cn=admin,dc=example,dc=com",
+    "ldapBindPassword": "Bind Password",
+    "ldapBindPasswordPlaceholder": "LDAP bind password",
+    "ldapSearchBase": "Search Base DN",
+    "ldapSearchBasePlaceholder": "e.g. dc=example,dc=com",
+    "ldapSearchFilter": "Search Filter",
+    "ldapSearchFilterPlaceholder": "e.g. (uid=%(user)s)",
+    "ldapSearchFilterHint": "%(user)s is the username entered at login. Common formats:\nOpenLDAP: (uid=%(user)s)\nActive Directory: (&(objectClass=user)(sAMAccountName=%(user)s))",
+    "ldapAttrMap": "Attribute Mapping",
+    "ldapAttrMapPlaceholder": "Leave empty to use default mapping",
+    "ldapAttrMapHint": "Map LDAP attributes to local user fields. JSON format, leave empty for default.\n\nLocal field descriptions:\n  username — Account (used for login)\n  email — Email\n  alias — Alias (display name)\n\nCommon LDAP attributes:\n  uid — User ID (OpenLDAP)\n  sAMAccountName — Login account (AD)\n  mail — Email\n  cn — Common Name\n  displayName — Display Name\n\nExamples:\n  OpenLDAP → username:uid, email:mail, alias:cn\n  AD → username:sAMAccountName, email:mail, alias:displayName",
+    "ldapTest": "Test LDAP Connection"
   },
   "changelog": {
     "title": "Changelog",
@@ -497,5 +532,19 @@
   },
   "footer": {
     "copyright": "© {year} {text}"
+  },
+  "translationSettings": {
+    "title": "Translation API Settings",
+    "provider": "Translation API",
+    "free": "Free",
+    "saved": "Saved",
+    "test": "Test API",
+    "testSuccess": "Test passed, API is available",
+    "testFail": "Test failed",
+    "testFailed": "Request failed",
+    "testNoChange": "Result unchanged, please check configuration",
+    "available": "Available",
+    "unavailable": "Unavailable",
+    "mymemoryHint": "MyMemory is a free API, no key required, but has daily usage limits."
   }
 }

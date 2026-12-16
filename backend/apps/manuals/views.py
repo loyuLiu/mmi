@@ -172,6 +172,403 @@ class PlatformViewSet(viewsets.ModelViewSet):
         qs = platform.user_access.select_related("user")
         return Response(AccessGrantSerializer(qs, many=True).data)
 
+    @action(detail=True, methods=["post"], url_path="export-pdf")
+    def export_pdf(self, request, pk=None):
+        """導出文檔為 PDF。
+
+        POST body: {"language": "zh-hant"}
+        返回 PDF 文件流（含封面 Logo、目錄大綱、書籤）。
+        """
+        from django.http import HttpResponse
+        from weasyprint import HTML
+
+        platform = self.get_object()
+        lang = request.data.get("language", platform.default_language)
+
+        # 根據語言選擇字體
+        if lang in ("en", "pt", "es", "fr", "de", "it", "ru", "ja", "ko"):
+            font_family = '"Inter", "Noto Sans", sans-serif'
+            title_font = '"Inter", "Noto Sans", sans-serif'
+        elif lang in ("zh-hant",):
+            font_family = '"Noto Sans CJK TC", "Noto Sans TC", sans-serif'
+            title_font = '"Noto Sans CJK TC", "Noto Sans TC", sans-serif'
+        else:
+            font_family = '"Noto Sans CJK SC", "Noto Sans SC", sans-serif'
+            title_font = '"Noto Sans CJK SC", "Noto Sans SC", sans-serif'
+
+        # Logo URL
+        logo_url = ""
+        if platform.logo:
+            logo_path = platform.logo
+            if logo_path.startswith("/media/"):
+                logo_path = logo_path[7:]
+            elif logo_path.startswith("media/"):
+                logo_path = logo_path[6:]
+            logo_url = request.build_absolute_uri(f"/media/{logo_path}")
+
+        # 獲取所有章節（按排序）
+        sections = list(
+            Section.objects.filter(platform=platform, is_published=True).order_by(
+                "path", "sort_order"
+            )
+        )
+
+        # 獲取平臺翻譯（封面標題和描述）
+        platform_title = platform.title
+        platform_desc = platform.description
+        # 總是嘗試獲取該語言的翻譯（包括預設語言）
+        plat_trans = PlatformTranslation.objects.filter(
+            platform=platform, language_code=lang
+        ).first()
+        if plat_trans:
+            platform_title = plat_trans.title or platform_title
+            platform_desc = plat_trans.description or platform_desc
+
+        # 構建目錄條目（帶自動編號，頂層用中文數字）
+        cn_nums = "一二三四五六七八九十"
+        def _section_num(depth, counters):
+            """生成章節編號：頂層 一、；子層 1.1、1.1.1、"""
+            if depth == 1:
+                n = counters[0]
+                c = cn_nums[n - 1] if 1 <= n <= len(cn_nums) else str(n)
+                return f"{c}、"
+            return ".".join(str(counters[i]) for i in range(depth)) + "、"
+
+        toc_items = []
+        counters = [0, 0, 0, 0, 0, 0]  # 支持最多 6 層
+        for section in sections:
+            title = section.title
+            # 總是嘗試獲取該語言的翻譯
+            translation = section.translations.filter(language_code=lang).first()
+            if translation and translation.title:
+                title = translation.title
+            depth = section.depth
+            # 更新當前層級計數器
+            counters[depth - 1] += 1
+            # 重置更深層級的計數器
+            for i in range(depth, len(counters)):
+                counters[i] = 0
+            num = _section_num(depth, counters)
+            toc_items.append(
+                f'<div class="toc-item toc-depth-{depth}">'
+                f'<span class="toc-num">{num}</span>'
+                f'<a href="#sec-{section.pk}">{self._escape(title)}</a></div>'
+            )
+
+        toc_html = "\n".join(toc_items)
+
+        # 目錄標題翻譯
+        toc_title_map = {
+            "zh-hans": "目录",
+            "en": "Table of Contents",
+            "pt": "Índice",
+        }
+        toc_title = toc_title_map.get(lang, "目錄")
+
+        # 構建正文條目（帶編號）
+        body_sections = []
+        counters = [0, 0, 0, 0, 0, 0]
+        for section in sections:
+            title = section.title
+            content_html = section.content_html
+
+            # 總是嘗試獲取該語言的翻譯
+            translation = section.translations.filter(language_code=lang).first()
+            if translation:
+                title = translation.title or title
+                content_html = translation.content_html or content_html
+
+            depth = section.depth
+            tag = f"h{min(depth + 1, 3)}"
+            escaped_title = self._escape(title)
+
+            # 更新編號
+            counters[depth - 1] += 1
+            for i in range(depth, len(counters)):
+                counters[i] = 0
+            num = _section_num(depth, counters)
+
+            body_sections.append(
+                f'    <{tag} id="sec-{section.pk}">'
+                f'<span class="sec-num">{num}</span> {escaped_title}</{tag}>'
+            )
+            if content_html:
+                body_sections.append(f"    <div>{content_html}</div>")
+
+        body_html = "\n".join(body_sections)
+
+        # Logo HTML
+        logo_html = ""
+        if logo_url:
+            logo_html = f'<img src="{logo_url}" class="cover-logo" />'
+
+        # 封面版權
+        cover_footer_html = ""
+        if platform.footer_copyright:
+            import datetime
+            year = datetime.datetime.now().year
+            cover_footer_html = f'<div class="cover-footer">&copy; {year} {self._escape(platform.footer_copyright)}</div>'
+
+        # 版權（正文最後）
+        footer_html = ""
+        if platform.footer_copyright:
+            footer_html = f"""
+    <div class="footer">
+        &copy; {self._escape(platform.footer_copyright)}
+    </div>"""
+
+        # 完整 HTML
+        html_content = f"""<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+    <meta charset="utf-8">
+    <style>
+        @page {{
+            size: A4;
+            margin: 2cm 1.8cm;
+            @bottom-center {{
+                content: counter(page);
+                font-size: 9pt;
+                color: #86909c;
+            }}
+        }}
+        body {{
+            font-family: {font_family};
+            font-size: 10.5pt;
+            line-height: 1.75;
+            color: #1f2329;
+        }}
+        /* ---- 封面 ---- */
+        .cover {{
+            text-align: center;
+            padding-top: 80pt;
+            padding-bottom: 60pt;
+            page-break-after: always;
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }}
+        .cover-logo {{
+            max-width: 160pt;
+            max-height: 80pt;
+            object-fit: contain;
+            margin-bottom: 24pt;
+        }}
+        .cover-title {{
+            font-family: {title_font};
+            font-size: 26pt;
+            font-weight: bold;
+            color: #1f2329;
+            margin-bottom: 16pt;
+        }}
+        .cover-desc {{
+            font-size: 12pt;
+            color: #86909c;
+            margin-top: 8pt;
+        }}
+        .cover-footer {{
+            margin-top: 80pt;
+            font-size: 9pt;
+            color: #86909c;
+            text-align: center;
+        }}
+        /* ---- 目錄 ---- */
+        .toc-page {{
+            page-break-after: always;
+        }}
+        .toc-heading {{
+            font-family: {title_font};
+            font-size: 18pt;
+            font-weight: bold;
+            color: #1f2329;
+            border-bottom: 2pt solid #4080ff;
+            padding-bottom: 6pt;
+            margin-bottom: 16pt;
+            bookmark-level: 1;
+            bookmark-label: "目錄";
+        }}
+        .toc-item {{
+            margin: 2pt 0;
+            line-height: 2;
+            border-bottom: 0.3pt dotted #e5e6eb;
+        }}
+        .toc-num {{
+            display: inline-block;
+            width: 48pt;
+            text-align: right;
+            margin-right: 8pt;
+            color: #4080ff;
+            font-weight: 600;
+        }}
+        .toc-item a {{
+            color: #1f2329;
+            text-decoration: none;
+        }}
+        /* 一級目錄 */
+        .toc-depth-1 {{
+            padding-left: 0pt;
+            font-size: 12pt;
+            font-weight: 600;
+            margin-top: 8pt;
+        }}
+        .toc-depth-1 .toc-num {{
+            width: 36pt;
+        }}
+        /* 二級目錄 */
+        .toc-depth-2 {{
+            padding-left: 30pt;
+            font-size: 11pt;
+        }}
+        .toc-depth-2 .toc-num {{
+            width: 42pt;
+            color: #606266;
+        }}
+        /* 三級目錄 */
+        .toc-depth-3 {{
+            padding-left: 60pt;
+            font-size: 10pt;
+            color: #4e5969;
+        }}
+        .toc-depth-3 .toc-num {{
+            width: 48pt;
+            color: #86909c;
+            font-weight: 400;
+        }}
+        /* 四級及更深層 */
+        .toc-depth-4, .toc-depth-5, .toc-depth-6 {{
+            padding-left: {(4 - 1) * 30}pt;
+            font-size: 9.5pt;
+            color: #86909c;
+        }}
+        /* ---- 正文 ---- */
+        .sec-num {{
+            color: #4080ff;
+            margin-right: 6pt;
+            font-weight: 600;
+        }}
+        h1 {{
+            font-family: {title_font};
+            font-size: 20pt;
+            color: #1f2329;
+            border-bottom: 2.5pt solid #4080ff;
+            padding-bottom: 6pt;
+            margin-top: 0;
+            margin-bottom: 16pt;
+            bookmark-level: 1;
+            bookmark-label: content();
+        }}
+        h2 {{
+            font-family: {title_font};
+            font-size: 15pt;
+            color: #1f2329;
+            margin-top: 28pt;
+            margin-bottom: 10pt;
+            padding-bottom: 4pt;
+            border-bottom: 0.5pt solid #e5e6eb;
+            bookmark-level: 2;
+            bookmark-label: content();
+            bookmark-state: open;
+        }}
+        h3 {{
+            font-family: {title_font};
+            font-size: 12pt;
+            color: #4e5969;
+            margin-top: 20pt;
+            margin-bottom: 8pt;
+            bookmark-level: 3;
+            bookmark-label: content();
+        }}
+        p {{
+            margin: 6pt 0;
+        }}
+        img {{
+            max-width: 100%;
+            height: auto;
+        }}
+        table {{
+            border-collapse: collapse;
+            width: 100%;
+            margin: 8pt 0;
+        }}
+        th, td {{
+            border: 0.5pt solid #d0d3d6;
+            padding: 4pt 8pt;
+            font-size: 10pt;
+        }}
+        th {{
+            background: #f2f3f5;
+            font-weight: bold;
+        }}
+        code, pre {{
+            font-family: "Noto Sans Mono CJK SC", "Courier New", monospace;
+            font-size: 9.5pt;
+            background: #f7f8fa;
+            padding: 1pt 3pt;
+            border-radius: 2pt;
+        }}
+        pre {{
+            padding: 8pt;
+            border: 0.5pt solid #e5e6eb;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }}
+        .footer {{
+            margin-top: 40pt;
+            padding-top: 8pt;
+            border-top: 0.5pt solid #d0d3d6;
+            font-size: 9pt;
+            color: #86909c;
+            text-align: center;
+        }}
+    </style>
+</head>
+<body>
+    <!-- 封面 -->
+    <div class="cover">
+        {logo_html}
+        <div class="cover-title">{self._escape(platform_title)}</div>
+        {"<div class='cover-desc'>" + self._escape(platform_desc) + "</div>" if platform_desc else ""}
+        {cover_footer_html}
+    </div>
+
+    <!-- 目錄 -->
+    <div class="toc-page">
+        <div class="toc-heading">{toc_title}</div>
+        {toc_html}
+    </div>
+
+    <!-- 正文 -->
+    {body_html}
+    {footer_html}
+</body>
+</html>"""
+
+        # 生成 PDF
+        pdf_bytes = HTML(string=html_content, base_url=request.build_absolute_uri("/")).write_pdf()
+
+        response = HttpResponse(pdf_bytes, content_type="application/pdf")
+        filename = f"{platform_title}_{lang}.pdf"
+        import urllib.parse
+        # 使用 URL 编码确保文件名安全，避免 Django 自动进行 RFC 2047 编码
+        encoded_filename = urllib.parse.quote(filename)
+        response["Content-Disposition"] = (
+            f'attachment; filename="document.pdf"; filename*=UTF-8\'\'{encoded_filename}'
+        )
+        response["Access-Control-Expose-Headers"] = "Content-Disposition"
+        return response
+
+    @staticmethod
+    def _escape(text):
+        """輕量 HTML 轉義。"""
+        return (
+            text.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace('"', "&quot;")
+        )
+
 
 class SectionViewSet(viewsets.ModelViewSet):
     """章節 CRUD + 移動。

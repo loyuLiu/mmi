@@ -12,19 +12,19 @@ services:
     #   context: ./docker/db
     # volumes:
     #   - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-    container_name: ers-db
+    container_name: mmi-db
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-ersmanual}
-      POSTGRES_USER: ${POSTGRES_USER:-ers}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ers_secret_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-mmi}
+      POSTGRES_USER: ${POSTGRES_USER:-mmi}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mmi_secret_change_me}
       TZ: Asia/Shanghai
     volumes:
-      - db_data:/var/lib/postgresql/data
+      - ./volumes/db_data:/var/lib/postgresql/data
       - ./docker/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     ports:
       - "15432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ers} -d ${POSTGRES_DB:-ersmanual}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mmi} -d ${POSTGRES_DB:-mmi}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -39,12 +39,12 @@ services:
   backend:
     build:
       context: ./backend
-    container_name: ers-backend
+    container_name: mmi-backend
     env_file:
       - .env
     volumes:
       - ./backend:/app
-      - backend_pycache:/usr/local/lib/python3.12/site-packages
+        #- ./volumes/backend_pycache:/usr/local/lib/python3.12/site-packages
     ports:
       - "8000:8000"
     depends_on:
@@ -62,12 +62,12 @@ services:
   frontend:
     build:
       context: ./frontend
-    container_name: ers-frontend
+    container_name: mmi-frontend
     environment:
       VITE_API_BASE: ${VITE_API_BASE:-http://localhost:8000/api}
     volumes:
       - ./frontend:/app
-      - frontend_node_modules:/app/node_modules
+      - ./volumes/frontend_node_modules:/app/node_modules
     ports:
       - "5173:5173"
     depends_on:

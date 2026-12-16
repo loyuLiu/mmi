@@ -1,6 +1,6 @@
 {
   "common": {
-    "appName": "Documentação da Plataforma",
+    "appName": "MMI",
     "loading": "Carregando…",
     "save": "Salvar",
     "cancel": "Cancelar",
@@ -84,6 +84,7 @@
     "authorization": "Autorização",
     "settings": "Configurações",
     "translation": "Tradução",
+    "titleTranslation": "Tradução do Título",
     "management": "Gerenciamento de Documentos",
     "publish": "Publicar",
     "selectLogo": "Selecionar Logo do Documento",
@@ -95,7 +96,13 @@
     "footerCopyright": "Direitos Autorais do Rodapé",
     "footerCopyrightPlaceholder": "Deixe em branco para usar o padrão do site",
     "websiteUrl": "URL do Site",
-    "websiteUrlPlaceholder": "ex: https://example.com"
+    "websiteUrlPlaceholder": "ex: https://example.com",
+    "exportPdf": "Exportar PDF",
+    "exportPdfTitle": "Exportar \"{title}\" como PDF",
+    "exportLanguage": "Selecionar Idioma",
+    "exportPdfHint": "Exportar todas as seções publicadas deste documento como um arquivo PDF.",
+    "exportPdfSuccess": "PDF exportado com sucesso",
+    "exportPdfFailed": "Falha ao exportar PDF"
   },
   "section": {
     "title": "Título da Seção",
@@ -137,6 +144,10 @@
     "uploadFailed": "Falha no upload",
     "autoTranslateSuccess": "Traduzido automaticamente",
     "autoTranslateFailed": "Falha na tradução automática, traduza manualmente",
+    "reTranslate": "Tradução Automática",
+    "manualTranslated": "Manual",
+    "translateLimitReached": "Limite de tradução gratuita atingido. Tente novamente mais tarde ou traduza manualmente",
+    "translateNoKey": "Por favor, configure a chave da API de tradução primeiro",
     "reorderSuccess": "Ordem ajustada",
     "saveSuccess": "Salvo"
   },
@@ -222,7 +233,8 @@
     "passwordCopied": "Senha copiada",
     "pleaseSelectPlatform": "Por favor, selecione um documento",
     "clickToCopy": "Clique para copiar",
-    "favicon": "Favicon"
+    "favicon": "Favicon",
+    "allowExportPdf": "Permitir Exportar PDF"
   },
   "admin": {
     "shareManagement": "Gerenciamento de Links de Publicação",
@@ -353,6 +365,10 @@
     "query": "Pesquisar",
     "id": "ID",
     "username": "Usuário",
+    "alias": "Alias",
+    "source": "Fonte",
+    "local": "Local",
+    "avatar": "Avatar",
     "email": "E-mail",
     "role": "Função",
     "phone": "Telefone",
@@ -445,6 +461,8 @@
   "siteSettings": {
     "title": "Configurações do Site",
     "hint": "Configure o Logo da plataforma, Favicon do navegador (ícone do título) e nome. As imagens vêm da biblioteca de mídia.",
+    "basicSettings": "Configurações Básicas",
+    "ldapDisabled": "O LDAP está desabilitado. Ative usando o interruptor acima.",
     "siteName": "Nome do Site",
     "siteNamePlaceholder": "Exibido no topo e na página de login",
     "browserTitle": "Título do Navegador",
@@ -462,7 +480,24 @@
     "copyrightPlaceholder": "ex.: Loyu. All rights reserved.",
     "save": "Salvar",
     "saved": "Salvo",
-    "uploadedToMedia": "Carregado na biblioteca de mídia: {name}"
+    "uploadedToMedia": "Enviado para a biblioteca de mídia: {name}",
+    "ldapSettings": "Configurações LDAP",
+    "ldapEnabled": "Habilitar LDAP",
+    "ldapServerUri": "URI do Servidor",
+    "ldapServerUriPlaceholder": "ex: ldap://ldap.example.com:389",
+    "ldapBindDn": "Bind DN",
+    "ldapBindDnPlaceholder": "ex: cn=admin,dc=example,dc=com",
+    "ldapBindPassword": "Senha de Bind",
+    "ldapBindPasswordPlaceholder": "Senha de bind LDAP",
+    "ldapSearchBase": "Base de Busca DN",
+    "ldapSearchBasePlaceholder": "ex: dc=example,dc=com",
+    "ldapSearchFilter": "Filtro de Busca",
+    "ldapSearchFilterPlaceholder": "ex: (uid=%(user)s)",
+    "ldapSearchFilterHint": "%(user)s é o nome de usuário inserido no login. Formatos comuns:\nOpenLDAP: (uid=%(user)s)\nActive Directory: (&(objectClass=user)(sAMAccountName=%(user)s))",
+    "ldapAttrMap": "Mapeamento de Atributos",
+    "ldapAttrMapPlaceholder": "Deixe vazio para usar o mapeamento padrão",
+    "ldapAttrMapHint": "Mapeie atributos LDAP para campos de usuário local. Formato JSON, deixe vazio para usar o padrão.\n\nDescrição dos campos locais:\n  username — Conta (usado para login)\n  email — E-mail\n  alias — Apelido (nome de exibição)\n\nAtributos LDAP comuns:\n  uid — ID do usuário (OpenLDAP)\n  sAMAccountName — Conta de login (AD)\n  mail — E-mail\n  cn — Nome Comum\n  displayName — Nome de Exibição\n\nExemplos:\n  OpenLDAP → username:uid, email:mail, alias:cn\n  AD → username:sAMAccountName, email:mail, alias:displayName",
+    "ldapTest": "Testar Conexão LDAP"
   },
   "changelog": {
     "title": "Registro de Alterações",
@@ -497,5 +532,19 @@
   },
   "footer": {
     "copyright": "© {year} {text}"
+  },
+  "translationSettings": {
+    "title": "Configurações da API de Tradução",
+    "provider": "API de Tradução",
+    "free": "Gratuito",
+    "saved": "Salvo",
+    "test": "Testar API",
+    "testSuccess": "Teste passou, API disponível",
+    "testFail": "Teste falhou",
+    "testFailed": "Falha na requisição",
+    "testNoChange": "Resultado inalterado, verifique a configuração",
+    "available": "Disponível",
+    "unavailable": "Indisponível",
+    "mymemoryHint": "MyMemory é uma API gratuita, sem necessidade de chave, mas possui limites diários de uso."
   }
 }

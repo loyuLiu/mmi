@@ -22,7 +22,7 @@ class ShareLinkReadSerializer(serializers.ModelSerializer):
             "token", "title",
             "platform", "platform_title", "platform_logo_url", "platform_website_url",
             "section", "scope_display",
-            "has_password", "password_plain", "is_active",
+            "has_password", "password_plain", "is_active", "allow_export_pdf",
             "expires_at", "max_views", "view_count",
             "is_expired", "share_url", "favicon", "favicon_url",
             "created_by", "created_at",
@@ -69,7 +69,7 @@ class ShareLinkWriteSerializer(serializers.ModelSerializer):
             "token", "title",
             "platform", "section",
             "password", "favicon",
-            "is_active", "expires_at", "max_views",
+            "is_active", "allow_export_pdf", "expires_at", "max_views",
         )
         read_only_fields = ("token",)
 

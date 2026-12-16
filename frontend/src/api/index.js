@@ -17,7 +17,13 @@ service.interceptors.request.use((config) => {
 
 // 响应：统一错误处理 + 401 跳登录
 service.interceptors.response.use(
-  (response) => response.data,
+  (response) => {
+    // 对于 blob 响应，返回完整响应对象以便获取文件名等头部信息
+    if (response.config.responseType === 'blob') {
+      return response
+    }
+    return response.data
+  },
   (error) => {
     const status = error.response?.status
     const detail = error.response?.data?.detail

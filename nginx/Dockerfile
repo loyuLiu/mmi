@@ -8,7 +8,7 @@ RUN npm run build
 
 # ===== Stage 2: Nginx 服務前端 + 反代後端 =====
 FROM nginx:stable
-LABEL description="eRSManual web (nginx + frontend dist)"
+LABEL description="MMI web (nginx + frontend dist)"
 COPY nginx/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=fe /app/dist /usr/share/nginx/html
 EXPOSE 80

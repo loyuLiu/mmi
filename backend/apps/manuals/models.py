@@ -121,6 +121,7 @@ class SectionTranslation(models.Model):
         null=True, blank=True, related_name="updated_translations",
         verbose_name="最後編輯者",
     )
+    is_manual = models.BooleanField("手動翻譯", default=False)
     created_at = models.DateTimeField("建立時間", auto_now_add=True)
     updated_at = models.DateTimeField("更新時間", auto_now=True)
 

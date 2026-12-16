@@ -1,0 +1,151 @@
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: backend-secret
+  namespace: mmi
+type: Opaque
+stringData:
+  DJANGO_SECRET_KEY: "change-me-to-a-long-random-string"
+  DJANGO_SUPERUSER_USERNAME: mmiadmin
+  DJANGO_SUPERUSER_EMAIL: mmiadmin@loyu.com
+  DJANGO_SUPERUSER_PASSWORD: mmiadmin123
+  POSTGRES_DB: mmi
+  POSTGRES_USER: mmi
+  POSTGRES_PASSWORD: mmi_secret_change_me
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: mmi
+data:
+  DJANGO_SETTINGS_MODULE: config.settings
+  DJANGO_DEBUG: "False"
+  DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,mmi.example.com"
+  DJANGO_CSRF_TRUSTED_ORIGINS: "https://mmi.example.com"
+  COOKIE_SECURE: "True"
+  DJANGO_CORS_ALLOW_ALL: "False"
+  JWT_ACCESS_TTL_MINUTES: "60"
+  JWT_REFRESH_TTL_DAYS: "7"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: media-pvc
+  namespace: mmi
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: mmi
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 8000
+      targetPort: 8000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: mmi
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      initContainers:
+        - name: migrate
+          image: mmi-backend:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: backend-secret
+          env:
+            - name: POSTGRES_HOST
+              value: postgres
+          command:
+            - sh
+            - -c
+            - |
+              python manage.py migrate --noinput &&
+              python manage.py collectstatic --noinput &&
+              python manage.py ensure_superuser
+          volumeMounts:
+            - name: media
+              mountPath: /app/media
+      containers:
+        - name: backend
+          image: mmi-backend:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: backend-secret
+            - configMapRef:
+                name: backend-config
+          env:
+            - name: POSTGRES_HOST
+              value: postgres
+          ports:
+            - containerPort: 8000
+          command:
+            - gunicorn
+            - config.wsgi:application
+            - -b
+            - 0.0.0.0:8000
+            - --workers
+            - "3"
+            - --access-logfile
+            - "-"
+            - --timeout
+            - "120"
+          volumeMounts:
+            - name: media
+              mountPath: /app/media
+          readinessProbe:
+            httpGet:
+              path: /api/accounts/me/
+              port: 8000
+              httpHeaders:
+                - name: Authorization
+                  value: "Bearer dummy"
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/accounts/me/
+              port: 8000
+              httpHeaders:
+                - name: Authorization
+                  value: "Bearer dummy"
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: 1000m
+              memory: 512Mi
+      volumes:
+        - name: media
+          persistentVolumeClaim:
+            claimName: media-pvc

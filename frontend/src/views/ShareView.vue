@@ -10,7 +10,7 @@ import ManualReader from '@/components/ManualReader.vue'
 import LanguageSwitcher from '@/components/LanguageSwitcher.vue'
 
 const route = useRoute()
-const { locale } = useI18n()
+const { t, locale } = useI18n()
 const token = computed(() => route.params.token)
 const site = useSiteConfigStore()
 
@@ -155,6 +155,8 @@ async function boot() {
   phase.value = 'loading'
   try {
     meta.value = await getShareMeta(token.value)
+    currentLang.value = meta.value.default_language || locale.value
+    locale.value = currentLang.value
     if (meta.value.need_password) {
       phase.value = 'password'
     } else {
@@ -204,8 +206,7 @@ async function enterContent(pwd) {
 async function loadTree(pwd) {
   loadingTree.value = true
   try {
-    const lang = isOriginalLang.value ? null : currentLang.value
-    const data = await getShareTree(token.value, pwd, lang)
+    const data = await getShareTree(token.value, pwd, currentLang.value)
     tree.value = data.tree || []
     const first = findFirstWithContent(tree.value) || tree.value[0]
     if (first) await selectNode(first.id)
@@ -237,16 +238,14 @@ async function selectNode(id) {
 }
 
 function doSearch(q) {
-  const lang = isOriginalLang.value ? null : currentLang.value
-  return searchShare(token.value, q, unlockedPassword.value, lang)
+  return searchShare(token.value, q, unlockedPassword.value, currentLang.value)
 }
 
 async function openChangelog() {
   changelogDrawer.value = true
   loadingChangelogs.value = true
   try {
-    const lang = isOriginalLang.value ? null : currentLang.value
-    const data = await getShareChangelogs(token.value, unlockedPassword.value, lang)
+    const data = await getShareChangelogs(token.value, unlockedPassword.value, currentLang.value)
     changelogs.value = Array.isArray(data) ? data : data.results || []
   } finally {
     loadingChangelogs.value = false
@@ -257,15 +256,56 @@ async function openCustomerSupport() {
   customerSupportDrawer.value = true
   loadingCustomerSupports.value = true
   try {
-    const lang = isOriginalLang.value ? null : currentLang.value
-    const data = await getShareCustomerSupports(token.value, unlockedPassword.value, lang)
+    const data = await getShareCustomerSupports(token.value, unlockedPassword.value, currentLang.value)
     customerSupports.value = Array.isArray(data) ? data : data.results || []
   } finally {
     loadingCustomerSupports.value = false
   }
 }
 
+const exportingPdf = ref(false)
+
+async function exportPdf() {
+  if (exportingPdf.value) return
+  exportingPdf.value = true
+  try {
+    const res = await fetch(`${import.meta.env.VITE_API_BASE || '/api'}/share/${token.value}/export-pdf/`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Share-Password': unlockedPassword.value || '',
+      },
+      body: JSON.stringify({ language: currentLang.value }),
+    })
+    if (!res.ok) throw new Error('匯出失敗')
+
+    // 解析后端返回的文件名
+    let filename = `${meta.value?.title || 'document'}_${currentLang.value}.pdf`
+    const disposition = res.headers.get('Content-Disposition')
+    if (disposition) {
+      const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/)
+      if (utf8Match) {
+        filename = decodeURIComponent(utf8Match[1])
+      }
+    }
+
+    const blob = await res.blob()
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = filename
+    link.click()
+    window.URL.revokeObjectURL(url)
+    ElMessage.success(t('platform.exportPdfSuccess'))
+  } catch (e) {
+    ElMessage.error(t('platform.exportPdfFailed'))
+  } finally {
+    exportingPdf.value = false
+  }
+}
+
 watch(currentLang, (newLang) => {
+  locale.value = newLang
   if (meta.value && phase.value === 'content') {
     const pwd = unlockedPassword.value || ''
     loadTree(pwd)
@@ -339,6 +379,16 @@ onMounted(boot)
             <SearchBox :search="doSearch" @select="(r) => selectNode(r.id)" />
           </div>
           <div class="head-actions">
+            <el-button
+              v-if="meta?.allow_export_pdf"
+              size="small"
+              type="info"
+              plain
+              :loading="exportingPdf"
+              @click="exportPdf"
+            >
+              📄 {{ $t('platform.exportPdf') }}
+            </el-button>
             <el-button
               v-if="meta?.customer_support_count"
               size="small"
