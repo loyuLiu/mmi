@@ -77,83 +77,13 @@ docker compose up -d --build
                                 └── 媒體目錄 (backend/media)
 ```
 
-## 生產部署（Ubuntu）
-
-### 方式 A：Docker Compose 生產棧（推薦）
-
-生產棧結構：`web(Nginx:80)` → 服務前端 SPA + 直接提供 `/media/` + 反代 `/api` → `backend(Gunicorn)`；媒體存於共享卷（本地）。
-
-```bash
-# 1. 克隆項目
-git clone <repo-url> /opt/MMI
-cd /opt/MMI
-
-# 2. 準備生產環境變數（務必改金鑰/網域）
-cp .env.prod.example .env.prod
-vi .env.prod
-```
-
-**`.env.prod` 必改項目：**
-
-```bash
-# 產生安全金鑰（至少 50 字元）
-python -c "import secrets;print(secrets.token_urlsafe(50))"
-# 將輸出貼入 DJANGO_SECRET_KEY
-
-# 你的網域（多個以逗號分隔）
-DJANGO_ALLOWED_HOSTS=docs.example.com,mmi.example.com
-
-# CSRF 信任來源（含協定）
-DJANGO_CSRF_TRUSTED_ORIGINS=https://docs.example.com,https://mmi.example.com
-
-# 資料庫密碼（改為強密碼）
-POSTGRES_PASSWORD=<至少 16 字元隨機密碼>
-
-# 若已有 HTTPS，啟用 secure cookie
-COOKIE_SECURE=True
-
-# Nginx 對外埠（預設 80）
-WEB_PORT=80
-```
-
-```bash
-# 3. 一鍵啟動生產棧
-docker compose -f docker-compose.prod.yml up -d --build
-
-# 4. 訪問 http://<伺服器位址>（單一 80 埠入口）
-```
-
-**生產 Docker 容器說明：**
-
-| 容器 | 服務 | 說明 |
-|------|------|------|
-| `mmi-db` | PostgreSQL 16 | 資料庫，僅叢集內可連 |
-| `mmi-backend` | Gunicorn + Django | 後端 API，僅 Nginx 可連 |
-| `mmi-web` | Nginx | 單一入口：SPA + /media/ + 反代 /api |
-
-**多階段建構說明：** `web` 容器使用多階段 Dockerfile，Stage 1 在建構容器中 `npm run build` 產生前端靜態檔案，Stage 2 將 `dist/` 複製到 Nginx 映像並啟動。後端容器使用 Gunicorn 啟動，啟動順序為 `migrate` → `collectstatic` → `ensure_superuser` → `gunicorn`。
-
-**資料持久化：** `db_data` 卷保存 PostgreSQL 資料；`media_data` 卷由 `mmi-backend`（寫入）與 `mmi-web`（讀取）共享。
-
-#### 生產環境日常操作
-
-```bash
-# 查看日誌
-docker compose -f docker-compose.prod.yml logs -f       # 全部
-docker compose -f docker-compose.prod.yml logs -f backend  # 僅後端
-
-# 重啟服務
-docker compose -f docker-compose.prod.yml restart backend
-
-# 更新部署（拉取最新程式碼後重新建構）
-git pull
 docker compose -f docker-compose.prod.yml up -d --build
 
 # 資料庫備份（手動）
 docker exec mmi-db pg_dump -U mmi -d mmi --no-owner --clean | gzip > backup_$(date +%Y%m%d).sql.gz
 
 # 進入後端容器除錯
-docker compose -f docker-compose.prod.yml exec backend python manage.py shell
+docker compose  exec backend python manage.py shell
 ```
 
 ### 方式 B：裸機部署（systemd + Nginx）
@@ -271,16 +201,16 @@ location ~ ^/(api|static)/ {
 
 ```bash
 # 1. 停止佔用 80 埠的容器
-docker compose -f docker-compose.prod.yml down web
+docker compose -f docker-compose.yml down web
 
 # 2. 取得憑證
 certbot certonly --standalone -d docs.example.com
 
 # 3. 自訂 nginx-ssl.conf，掛載至容器
-#    並在 docker-compose.prod.yml 中增加 volumes 掛載憑證
+#    並在 docker-compose.yml 中增加 volumes 掛載憑證
 
 # 4. 重新啟動
-docker compose -f docker-compose.prod.yml up -d --build web
+docker compose -f docker-compose.yml up -d --build web
 ```
 
 #### 裸機部署
@@ -305,7 +235,7 @@ sudo certbot --nginx -d docs.example.com
 | 使用者 | `mmi` | `mmi` |
 | 資料庫 | `mmi` | `mmi` |
 
-**裸機部署注意：** 修改 `.env.prod` 中的 `POSTGRES_HOST` 為 PostgreSQL 實際位址（如 `localhost` 或遠端 IP）。
+**裸機部署注意：** 修改 `.env` 中的 `POSTGRES_HOST` 為 PostgreSQL 實際位址（如 `localhost` 或遠端 IP）。
 
 **擴展配置（如欲使用 pg_jieba 中文分詞）：**
 
@@ -330,7 +260,7 @@ sudo certbot --nginx -d docs.example.com
 BACKUP_DIR=/data/backups KEEP=14 ./deploy/backup.sh
 
 # 指定環境變數檔案（預設自動偵測 .env.prod）
-ENV_FILE=/opt/MMI/.env.prod ./deploy/backup.sh
+ENV_FILE=/opt/MMI/.env ./deploy/backup.sh
 ```
 
 **每日自動備份（cron）：**
