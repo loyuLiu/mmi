@@ -3,6 +3,7 @@
 類 GitBook 的文檔管理平臺：後臺管理文檔與目錄（左樹右文）、細粒度用戶授權訪問、公共分享鏈接、文檔內中文搜索。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+![](./mmi.png)
 
 ## 技術棧
 
